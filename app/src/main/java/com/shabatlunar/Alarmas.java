@@ -1,0 +1,56 @@
+package com.shabatlunar;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.*;
+import android.os.Build;
+import java.time.*;
+import java.util.List;
+
+final class Alarmas {
+    static final int MAX = 12;
+
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences("ajustes", Context.MODE_PRIVATE); }
+    static double lat(Context c) { return prefs(c).getFloat("lat", 10.4806f); }   // Caracas
+    static double lon(Context c) { return prefs(c).getFloat("lon", -66.9036f); }
+
+    static List<Calc.Shabat> lista(Context c) {
+        return Calc.proximos(Instant.now(), MAX, prefs(c).getBoolean("semanal", false),
+                lat(c), lon(c), ZoneId.systemDefault());
+    }
+
+    static boolean puedeExactas(Context c) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        return Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+    }
+
+    /** Borra las alarmas anteriores y programa las de los próximos Shabat. */
+    static void programar(Context c) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        for (int i = 0; i < MAX; i++) am.cancel(pi(c, i, null));
+        if (!prefs(c).getBoolean("activas", true)) return;
+
+        long antes = prefs(c).getInt("antes", 30) * 60L;
+        List<Calc.Shabat> l = lista(c);
+        for (int i = 0; i < l.size(); i++) {
+            Instant cuando = l.get(i).inicio.minusSeconds(antes);
+            if (!cuando.isAfter(Instant.now())) continue;
+            String texto = antes == 0 ? "El Shabat comienza ahora, al atardecer."
+                    : "El Shabat comienza al atardecer, en " + antes / 60 + " minutos.";
+            long ms = cuando.toEpochMilli();
+            if (puedeExactas(c)) {
+                PendingIntent abrir = PendingIntent.getActivity(c, 0,
+                        new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                am.setAlarmClock(new AlarmManager.AlarmClockInfo(ms, abrir), pi(c, i, texto));
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi(c, i, texto));
+            }
+        }
+    }
+
+    private static PendingIntent pi(Context c, int id, String texto) {
+        Intent i = new Intent(c, AlarmaReceiver.class).putExtra("texto", texto);
+        return PendingIntent.getBroadcast(c, id, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+}
