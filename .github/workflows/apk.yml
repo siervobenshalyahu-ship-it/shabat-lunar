@@ -1,5 +1,7 @@
 name: Crear APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -10,7 +12,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
       - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ShabatLunar-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publicar el APK en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk ShabatLunar.apk
+          gh release create "v1.2-${{ github.run_number }}" ShabatLunar.apk --title "Shabat Lunar 1.2" --notes "Descarga ShabatLunar.apk e instálalo en tu teléfono." --latest
