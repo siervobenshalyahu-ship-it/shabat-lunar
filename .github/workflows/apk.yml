@@ -16,5 +16,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk CalendarioEnoc.apk
-          gh release create "v2.1-${{ github.run_number }}" CalendarioEnoc.apk --title "Calendario de Enoc 2.1" --notes "Descarga CalendarioEnoc.apk e instálalo en tu teléfono." --latest
+          cp app/build/outputs/apk/debug/app-debug.apk Calendarios.apk
+          gh release create "v3.0-${{ github.run_number }}" Calendarios.apk --title "Calendarios 3.0" --notes "Descarga Calendarios.apk e instálalo en tu teléfono." --latest

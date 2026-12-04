@@ -1,11 +1,15 @@
-# Calendario de Enoc
+# Calendarios
 
-Año de 364 días (meses de 30, 30 y 31), Shabat semanal y fiestas de Jubileos.
-El año nuevo se fija en el miércoles más cercano al 20 de marzo (criterio práctico).
-El conteo por luna llena está en su propia sección, con alarmas aparte.
+Tres secciones:
+- **Lunisolar:** la luna llena es el día 4 y el 7.º día es Shabat. Con alarmas.
+- **Enoc:** año de 364 días del Libro de las Luminarias, con portales y partes de luz y noche.
+- **Jubileos y Qumrán:** Shabat semanal y fiestas. Con alarmas.
+
+El año de 364 días empieza el miércoles más cercano al 20 de marzo (criterio práctico).
+Incluye un reloj de sol.
 
 1. Abre la sección **Releases** del repositorio.
-2. Descarga `CalendarioEnoc.apk` en el teléfono, ábrelo y permite instalar apps de origen desconocido.
+2. Descarga `Calendarios.apk` en el teléfono, ábrelo y permite instalar apps de origen desconocido.
 3. Abre la app, acepta las notificaciones y pulsa "Probar la alarma ahora".
 
 Requiere Android 8 o superior. Es un APK de prueba (debug): para instalar una versión

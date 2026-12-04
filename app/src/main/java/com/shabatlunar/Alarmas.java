@@ -40,7 +40,7 @@ final class Alarmas {
         }
         if (prefs(c).getBoolean("activasLuna", true)) {
             List<Luna.Shabat> l = listaLuna(c);
-            for (int i = 0; i < l.size(); i++) poner(c, MAX + i, l.get(i).inicio, "Shabat por la luna");
+            for (int i = 0; i < l.size(); i++) poner(c, MAX + i, l.get(i).inicio, "Shabat lunisolar");
         }
     }
 

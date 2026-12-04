@@ -19,7 +19,7 @@ public class AlarmaReceiver extends BroadcastReceiver {
 
         Notification n = new Notification.Builder(c, "shabat")
                 .setSmallIcon(R.drawable.ic_luna)
-                .setContentTitle("Calendario de Enoc")
+                .setContentTitle("Calendarios")
                 .setContentText(texto)
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setContentIntent(PendingIntent.getActivity(c, 0,

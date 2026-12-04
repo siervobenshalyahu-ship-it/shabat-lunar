@@ -23,7 +23,10 @@ public class MainActivity extends Activity {
     private LinearLayout raiz;
     private ScrollView scroll;
     private int verAnio, verMes;
-    private boolean seccionLuna;
+    private static final int LUNISOLAR = 0, ENOC = 1, JUBILEOS = 2;
+    private static final int[] PORTAL = {4, 5, 6, 6, 5, 4, 3, 2, 1, 1, 2, 3};
+    private static final int[] LUZ = {10, 11, 12, 11, 10, 9, 8, 7, 6, 7, 8, 9};
+    private int seccion;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -50,23 +53,28 @@ public class MainActivity extends Activity {
         raiz.setPadding(m, m, m, m);
         scroll.addView(raiz);
 
-        texto("Calendario de Enoc", 28, Color.rgb(244, 208, 111));
-        LinearLayout pestanas = fila();
-        pestana(pestanas, "Enoc y Jubileos", false);
-        pestana(pestanas, "Conteo por luna", true);
-        texto(seccionLuna
-                ? "La luna llena marca el día 4 y el 7.º día es Shabat. Cada día comienza en la tarde."
-                : "Año de 364 días según Jubileos y las Luminarias de Enoc. Cada día comienza en la tarde.",
-                15, Color.LTGRAY);
+        seccion = p.getInt("seccion", LUNISOLAR);
+        texto("Calendarios", 28, Color.rgb(244, 208, 111));
+        pestana("Calendario lunisolar", LUNISOLAR);
+        pestana("Calendario de Enoc", ENOC);
+        pestana("Jubileos y Qumrán", JUBILEOS);
+        texto(seccion == LUNISOLAR
+                ? "La luna llena marca el día 4 y el 7.º día es Shabat."
+                : seccion == ENOC
+                ? "Libro de las Luminarias (1 Enoc 72–82): 364 días, portales del sol y partes de luz y noche."
+                : "Año de 364 días, Shabat semanal y fiestas de Jubileos y Qumrán.", 15, Color.LTGRAY);
         ZoneId zona = ZoneId.systemDefault();
         LocalDate hoy = Calc.diaBiblico(Instant.now(), Alarmas.lat(this), Alarmas.lon(this), zona);
-        if (seccionLuna) {
+        if (seccion == LUNISOLAR) {
             texto("Día actual\n" + rango(hoy, zona), 19, Color.WHITE);
         } else {
             Calc.Fecha f = Calc.fecha(hoy);
-            String fiesta = Calc.fiesta(f);
-            texto("Hoy: " + f.texto() + (Calc.esShabat(hoy) ? " · Shabat" : "")
-                    + (fiesta == null ? "" : " · " + fiesta) + "\n" + rango(hoy, zona), 19, Color.WHITE);
+            String extra = "";
+            if (seccion == JUBILEOS) {
+                if (Calc.esShabat(hoy)) extra += " · Shabat";
+                if (Calc.fiesta(f) != null) extra += " · " + Calc.fiesta(f);
+            }
+            texto("Hoy: " + f.texto() + extra + "\n" + rango(hoy, zona), 19, Color.WHITE);
             mes(hoy);
         }
 
@@ -75,11 +83,11 @@ public class MainActivity extends Activity {
                     Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))));
         }
 
-        if (seccionLuna) {
-            interruptor("Alarmas del conteo por luna", "activasLuna", true);
+        if (seccion == LUNISOLAR) {
+            interruptor("Alarmas del calendario lunisolar", "activasLuna", true);
             interruptor("Repetir cada 7 días hasta la próxima luna llena", "semanal", false);
-        } else {
-            interruptor("Alarmas de Enoc y Jubileos", "activas", true);
+        } else if (seccion == JUBILEOS) {
+            interruptor("Alarmas de Jubileos y Qumrán", "activas", true);
         }
 
         EditText antes = campo("Avisar cuántos minutos antes del atardecer", String.valueOf(p.getInt("antes", 30)));
@@ -107,7 +115,7 @@ public class MainActivity extends Activity {
         raiz.addView(new RelojSol(this), new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 getResources().getDisplayMetrics().widthPixels - 2 * m));
-        if (seccionLuna) {
+        if (seccion == LUNISOLAR) {
             for (Luna.Shabat l : Alarmas.listaLuna(this)) {
                 texto("\n" + (l.semanal ? "Shabat semanal" : "Shabat") + ": empieza "
                         + HORA.format(l.inicio.atZone(z)), 19, Color.rgb(244, 208, 111));
@@ -122,7 +130,7 @@ public class MainActivity extends Activity {
                 }
                 texto(t.toString(), 15, Color.WHITE);
             }
-        } else {
+        } else if (seccion == JUBILEOS) {
             texto("\nPróximos Shabat y fiestas", 22, Color.rgb(244, 208, 111));
             for (Calc.Evento e : Alarmas.lista(this)) {
                 texto("\n" + e.titulo, 18, Color.rgb(244, 208, 111));
@@ -133,15 +141,17 @@ public class MainActivity extends Activity {
         setContentView(scroll);
     }
 
-    private void pestana(LinearLayout fila, String t, boolean luna) {
+    private void pestana(String t, int cual) {
         Button b = new Button(this);
-        b.setText(t);
-        b.setEnabled(seccionLuna != luna);   // la sección abierta queda marcada
-        b.setOnClickListener(v -> { seccionLuna = luna; pintar(); });
-        fila.addView(b, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        b.setText(seccion == cual ? "● " + t : t);
+        b.setOnClickListener(v -> {
+            Alarmas.prefs(this).edit().putInt("seccion", cual).apply();
+            pintar();
+        });
+        raiz.addView(b);
     }
 
-    /** Rejilla del mes mostrado; dorado = Shabat, azul = fiesta, marco = hoy. */
+    /** Rejilla del mes mostrado; el marco blanco es hoy. */
     private void mes(LocalDate hoy) {
         Calc.Fecha actual = Calc.fecha(hoy);
         if (verMes == 0) { verAnio = actual.anio; verMes = Math.max(actual.mes, 1); }
@@ -150,16 +160,27 @@ public class MainActivity extends Activity {
         int largo = Calc.largoMes(verMes);
 
         texto("\nMes " + verMes + " · año iniciado en " + verAnio, 20, Color.rgb(244, 208, 111));
-        texto("Fecha pequeña: parte de luz en el calendario civil. Dorado: Shabat. Azul: fiesta.", 12, Color.LTGRAY);
+        if (seccion == ENOC) {
+            texto("Portal " + PORTAL[verMes - 1] + " del sol. Al terminar el mes: luz " + LUZ[verMes - 1]
+                    + " partes, noche " + (18 - LUZ[verMes - 1]) + ".", 15, Color.WHITE);
+            texto("Segunda cifra: fecha civil. Verde: día 31, que completa la estación.", 12, Color.LTGRAY);
+        } else {
+            texto("Segunda cifra: fecha civil. Dorado: Shabat. Azul: fiesta.", 12, Color.LTGRAY);
+        }
         LinearLayout fila = fila();
-        for (String n : new String[]{"1º", "2º", "3º", "4º", "5º", "6º", "Sh"}) celda(fila, n, 0);
+        for (String n : new String[]{"1º", "2º", "3º", "4º", "5º", "6º", "7º"}) celda(fila, n, 0);
         fila = fila();
         int col = d.getDayOfWeek().getValue() % 7;   // domingo = primer día
         for (int i = 0; i < col; i++) celda(fila, "", 0);
         for (int n = 1; n <= largo; n++, d = d.plusDays(1), col++) {
             if (col == 7) { fila = fila(); col = 0; }
-            int fondo = Calc.esShabat(d) ? Color.rgb(125, 95, 15)
-                    : Calc.fiesta(Calc.fecha(d)) != null ? Color.rgb(40, 85, 160) : 0;
+            int fondo;
+            if (seccion == ENOC) {
+                fondo = n == 31 ? Color.rgb(35, 110, 70) : 0;
+            } else {
+                fondo = Calc.esShabat(d) ? Color.rgb(125, 95, 15)
+                        : Calc.fiesta(Calc.fecha(d)) != null ? Color.rgb(40, 85, 160) : 0;
+            }
             TextView v = celda(fila, n + "\n" + d.getDayOfMonth() + "/" + d.getMonthValue(), fondo);
             if (d.equals(hoy)) {
                 GradientDrawable g = new GradientDrawable();

@@ -43,12 +43,17 @@ public final class Calc {
         return new Fecha(anio, mes, r + 1);
     }
 
-    /** Fiestas y días de memoria que señala Jubileos; null si no hay. */
+    /** Fiestas de Jubileos y de los escritos de Qumrán; null si no hay. */
     public static String fiesta(Fecha f) {
         int m = f.mes, d = f.dia;
         if (m == 1 && d == 1) return "Año nuevo y día de memoria";
         if (m == 1 && d == 14) return "Pésaj (en la tarde del día 14)";
         if (m == 1 && d >= 15 && d <= 21) return "Panes sin levadura";
+        if (m == 1 && d == 26) return "Mecida del omer (Qumrán)";
+        if (m == 2 && d == 14) return "Segundo Pésaj";
+        if (m == 5 && d == 3) return "Fiesta del vino nuevo (Qumrán)";
+        if (m == 6 && d == 22) return "Fiesta del aceite nuevo (Qumrán)";
+        if (m == 6 && d >= 23 && d <= 29) return "Ofrenda de la leña (Qumrán)";
         if (m == 3 && d == 15) return "Shavuot, fiesta de las semanas";
         if (m == 4 && d == 1) return "Día de memoria";
         if (m == 7 && d == 1) return "Día de memoria (trompetas)";
