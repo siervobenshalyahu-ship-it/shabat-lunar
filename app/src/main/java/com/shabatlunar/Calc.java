@@ -3,41 +3,66 @@ package com.shabatlunar;
 import java.time.*;
 import java.util.*;
 
-/** Luna llena (Meeus, cap. 49), atardecer y conteo del Shabat. Java puro. */
+/** Calendario de 364 días (Jubileos y Luminarias de Enoc), atardecer y sol. Java puro. */
 public final class Calc {
-    public static final class Shabat {
-        public final Instant lunaLlena;
-        public final LocalDate dia4, dia7;     // fecha de la parte diurna de cada día
-        public final Instant inicio, fin;      // atardecer a atardecer
-        public final boolean semanal;          // repetición, no el primero tras la luna
-        Shabat(Instant luna, LocalDate d4, LocalDate d7, double lat, double lon, ZoneId z, boolean s) {
-            lunaLlena = luna; dia4 = d4; dia7 = d7; semanal = s;
-            inicio = atardecer(d7.minusDays(1), lat, lon, z);
-            fin = atardecer(d7, lat, lon, z);
+    /** Fecha del calendario. mes 0 = semana de ajuste antes del año nuevo. */
+    public static final class Fecha {
+        public final int anio, mes, dia;
+        Fecha(int a, int m, int d) { anio = a; mes = m; dia = d; }
+        public String texto() { return mes == 0 ? "Semana de ajuste, día " + dia : "Día " + dia + " del mes " + mes; }
+    }
+
+    /** Shabat o fiesta; empieza al atardecer anterior a su fecha civil. */
+    public static final class Evento {
+        public final LocalDate civil;
+        public final Fecha fecha;
+        public final String titulo;
+        public final Instant inicio, fin;
+        Evento(LocalDate c, String t, double lat, double lon, ZoneId z) {
+            civil = c; titulo = t; fecha = fecha(c);
+            inicio = atardecer(c.minusDays(1), lat, lon, z);
+            fin = atardecer(c, lat, lon, z);
         }
     }
 
+    /** Año nuevo: el cuarto día (miércoles) más cercano al 20 de marzo. */
+    public static LocalDate inicioAnio(int anio) {
+        LocalDate d = LocalDate.of(anio, 3, 17);
+        while (d.getDayOfWeek() != DayOfWeek.WEDNESDAY) d = d.plusDays(1);
+        return d;
+    }
+
+    public static int largoMes(int mes) { return mes % 3 == 0 ? 31 : 30; }
+
+    public static Fecha fecha(LocalDate d) {
+        int anio = d.isBefore(inicioAnio(d.getYear())) ? d.getYear() - 1 : d.getYear();
+        int r = (int) (d.toEpochDay() - inicioAnio(anio).toEpochDay());
+        if (r >= 364) return new Fecha(anio, 0, r - 363);
+        int mes = 1;
+        while (r >= largoMes(mes)) r -= largoMes(mes++);
+        return new Fecha(anio, mes, r + 1);
+    }
+
+    /** Fiestas y días de memoria que señala Jubileos; null si no hay. */
+    public static String fiesta(Fecha f) {
+        int m = f.mes, d = f.dia;
+        if (m == 1 && d == 1) return "Año nuevo y día de memoria";
+        if (m == 1 && d == 14) return "Pésaj (en la tarde del día 14)";
+        if (m == 1 && d >= 15 && d <= 21) return "Panes sin levadura";
+        if (m == 3 && d == 15) return "Shavuot, fiesta de las semanas";
+        if (m == 4 && d == 1) return "Día de memoria";
+        if (m == 7 && d == 1) return "Día de memoria (trompetas)";
+        if (m == 7 && d == 10) return "Día de expiación";
+        if (m == 7 && d >= 15 && d <= 21) return "Sucot, fiesta de las cabañas";
+        if (m == 7 && d == 22) return "Día añadido de Sucot";
+        if (m == 10 && d == 1) return "Día de memoria";
+        return null;
+    }
+
+    public static boolean esShabat(LocalDate d) { return d.getDayOfWeek() == DayOfWeek.SATURDAY; }
+
     private static double sin(double g) { return Math.sin(Math.toRadians(g)); }
     private static double cos(double g) { return Math.cos(Math.toRadians(g)); }
-
-    /** Instante de la luna llena número n contada desde enero de 2000. */
-    public static Instant lunaLlena(int n) {
-        double k = n + 0.5, T = k / 1236.85;
-        double jde = 2451550.09766 + 29.530588861 * k + 0.00015437 * T * T
-                - 0.000000150 * T * T * T + 0.00000000073 * T * T * T * T;
-        double E = 1 - 0.002516 * T - 0.0000074 * T * T;
-        double M = 2.5534 + 29.10535670 * k - 0.0000014 * T * T;
-        double P = 201.5643 + 385.81693528 * k + 0.0107582 * T * T;
-        double F = 160.7108 + 390.67050284 * k - 0.0016118 * T * T;
-        double O = 124.7746 - 1.56375588 * k + 0.0020672 * T * T;
-        jde += -0.40614 * sin(P) + 0.17302 * E * sin(M) + 0.01614 * sin(2 * P)
-             + 0.01043 * sin(2 * F) + 0.00734 * E * sin(P - M) - 0.00515 * E * sin(P + M)
-             + 0.00209 * E * E * sin(2 * M) - 0.00111 * sin(P - 2 * F) - 0.00057 * sin(P + 2 * F)
-             + 0.00056 * E * sin(2 * P + M) - 0.00042 * sin(3 * P) + 0.00042 * E * sin(M + 2 * F)
-             + 0.00038 * E * sin(M - 2 * F) - 0.00024 * E * sin(2 * P - M) - 0.00017 * sin(O);
-        double deltaT = 70; // segundos, válido para estos años
-        return Instant.ofEpochSecond(Math.round((jde - 2440587.5) * 86400 - deltaT));
-    }
 
     public static Instant atardecer(LocalDate fecha, double lat, double lon, ZoneId z) {
         return solEnHorizonte(fecha, lat, lon, z, 1);
@@ -76,26 +101,21 @@ public final class Calc {
         return Instant.ofEpochSecond(Math.round((jd - 2440587.5) * 86400));
     }
 
-    /** El día bíblico empieza al atardecer: tras la puesta del sol ya es el día siguiente. */
+    /** El día empieza al atardecer: tras la puesta del sol ya es el día siguiente. */
     public static LocalDate diaBiblico(Instant t, double lat, double lon, ZoneId z) {
         LocalDate d = t.atZone(z).toLocalDate();
         return t.isBefore(atardecer(d, lat, lon, z)) ? d : d.plusDays(1);
     }
 
-    /** Próximos Shabat que no han terminado todavía. */
-    public static List<Shabat> proximos(Instant ahora, int cuantos, boolean semanal,
-                                        double lat, double lon, ZoneId z) {
-        List<Shabat> r = new ArrayList<>();
-        double dias = ahora.getEpochSecond() / 86400.0 + 2440587.5 - 2451550.1;
-        for (int n = (int) Math.floor(dias / 29.530588861) - 2; r.size() < cuantos; n++) {
-            Instant luna = lunaLlena(n);
-            LocalDate d4 = diaBiblico(luna, lat, lon, z);
-            LocalDate sig4 = diaBiblico(lunaLlena(n + 1), lat, lon, z);
-            for (LocalDate d7 = d4.plusDays(3); d7.isBefore(sig4.plusDays(3)); d7 = d7.plusDays(7)) {
-                Shabat s = new Shabat(luna, d4, d7, lat, lon, z, !d7.equals(d4.plusDays(3)));
-                if (s.fin.isAfter(ahora) && r.size() < cuantos) r.add(s);
-                if (!semanal) break;
-            }
+    /** Próximos Shabat y fiestas que no han terminado. */
+    public static List<Evento> proximos(Instant ahora, int cuantos, double lat, double lon, ZoneId z) {
+        List<Evento> r = new ArrayList<>();
+        for (LocalDate d = ahora.atZone(z).toLocalDate().minusDays(1); r.size() < cuantos; d = d.plusDays(1)) {
+            String f = fiesta(fecha(d));
+            if (esShabat(d)) f = f == null ? "Shabat" : "Shabat · " + f;
+            if (f == null) continue;
+            Evento e = new Evento(d, f, lat, lon, z);
+            if (e.fin.isAfter(ahora)) r.add(e);
         }
         return r;
     }

@@ -16,5 +16,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk ShabatLunar.apk
-          gh release create "v1.2-${{ github.run_number }}" ShabatLunar.apk --title "Shabat Lunar 1.2" --notes "Descarga ShabatLunar.apk e instálalo en tu teléfono." --latest
+          cp app/build/outputs/apk/debug/app-debug.apk CalendarioEnoc.apk
+          gh release create "v2.0-${{ github.run_number }}" CalendarioEnoc.apk --title "Calendario de Enoc 2.0" --notes "Descarga CalendarioEnoc.apk e instálalo en tu teléfono." --latest

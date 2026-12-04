@@ -10,7 +10,7 @@ public class AlarmaReceiver extends BroadcastReceiver {
     static void avisar(Context c, String texto) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         Uri sonido = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-        NotificationChannel canal = new NotificationChannel("shabat", "Alarma de Shabat",
+        NotificationChannel canal = new NotificationChannel("shabat", "Shabat y fiestas",
                 NotificationManager.IMPORTANCE_HIGH);
         canal.setSound(sonido, new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM).build());
@@ -19,7 +19,7 @@ public class AlarmaReceiver extends BroadcastReceiver {
 
         Notification n = new Notification.Builder(c, "shabat")
                 .setSmallIcon(R.drawable.ic_luna)
-                .setContentTitle("Shabat Shalom")
+                .setContentTitle("Calendario de Enoc")
                 .setContentText(texto)
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setContentIntent(PendingIntent.getActivity(c, 0,

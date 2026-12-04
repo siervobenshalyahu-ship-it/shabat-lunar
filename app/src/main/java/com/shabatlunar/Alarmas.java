@@ -14,8 +14,8 @@ final class Alarmas {
     static double lat(Context c) { return prefs(c).getFloat("lat", 10.4806f); }   // Caracas
     static double lon(Context c) { return prefs(c).getFloat("lon", -66.9036f); }
 
-    static List<Calc.Shabat> lista(Context c) {
-        return Calc.proximos(Instant.now(), MAX, prefs(c).getBoolean("semanal", false),
+    static List<Calc.Evento> lista(Context c) {
+        return Calc.proximos(Instant.now(), MAX,
                 lat(c), lon(c), ZoneId.systemDefault());
     }
 
@@ -24,19 +24,19 @@ final class Alarmas {
         return Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
     }
 
-    /** Borra las alarmas anteriores y programa las de los próximos Shabat. */
+    /** Borra las alarmas anteriores y programa las de los próximos Shabat y fiestas. */
     static void programar(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         for (int i = 0; i < MAX; i++) am.cancel(pi(c, i, null));
         if (!prefs(c).getBoolean("activas", true)) return;
 
         long antes = prefs(c).getInt("antes", 30) * 60L;
-        List<Calc.Shabat> l = lista(c);
+        List<Calc.Evento> l = lista(c);
         for (int i = 0; i < l.size(); i++) {
             Instant cuando = l.get(i).inicio.minusSeconds(antes);
             if (!cuando.isAfter(Instant.now())) continue;
-            String texto = antes == 0 ? "El Shabat comienza ahora, al atardecer."
-                    : "El Shabat comienza al atardecer, en " + antes / 60 + " minutos.";
+            String texto = l.get(i).titulo + (antes == 0 ? ": comienza ahora, al atardecer."
+                    : ": comienza al atardecer, en " + antes / 60 + " minutos.");
             long ms = cuando.toEpochMilli();
             if (puedeExactas(c)) {
                 PendingIntent abrir = PendingIntent.getActivity(c, 0,
