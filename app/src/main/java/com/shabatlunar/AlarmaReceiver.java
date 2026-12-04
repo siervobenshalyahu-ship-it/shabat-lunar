@@ -28,7 +28,7 @@ public class AlarmaReceiver extends BroadcastReceiver {
                 .setTimeoutAfter(120000)
                 .build();
         n.flags |= Notification.FLAG_INSISTENT; // suena hasta que la atiendas (máx. 2 min)
-        nm.notify(1, n);
+        nm.notify(texto.hashCode(), n);
     }
 
     @Override public void onReceive(Context c, Intent i) {

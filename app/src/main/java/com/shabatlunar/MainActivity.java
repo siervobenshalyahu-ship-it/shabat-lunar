@@ -23,6 +23,7 @@ public class MainActivity extends Activity {
     private LinearLayout raiz;
     private ScrollView scroll;
     private int verAnio, verMes;
+    private boolean seccionLuna;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -50,22 +51,36 @@ public class MainActivity extends Activity {
         scroll.addView(raiz);
 
         texto("Calendario de Enoc", 28, Color.rgb(244, 208, 111));
-        texto("Año de 364 días según Jubileos y las Luminarias de Enoc. Cada día comienza en la tarde.",
+        LinearLayout pestanas = fila();
+        pestana(pestanas, "Enoc y Jubileos", false);
+        pestana(pestanas, "Conteo por luna", true);
+        texto(seccionLuna
+                ? "La luna llena marca el día 4 y el 7.º día es Shabat. Cada día comienza en la tarde."
+                : "Año de 364 días según Jubileos y las Luminarias de Enoc. Cada día comienza en la tarde.",
                 15, Color.LTGRAY);
         ZoneId zona = ZoneId.systemDefault();
         LocalDate hoy = Calc.diaBiblico(Instant.now(), Alarmas.lat(this), Alarmas.lon(this), zona);
-        Calc.Fecha f = Calc.fecha(hoy);
-        String fiesta = Calc.fiesta(f);
-        texto("Hoy: " + f.texto() + (Calc.esShabat(hoy) ? " · Shabat" : "")
-                + (fiesta == null ? "" : " · " + fiesta) + "\n" + rango(hoy, zona), 19, Color.WHITE);
-        mes(hoy);
+        if (seccionLuna) {
+            texto("Día actual\n" + rango(hoy, zona), 19, Color.WHITE);
+        } else {
+            Calc.Fecha f = Calc.fecha(hoy);
+            String fiesta = Calc.fiesta(f);
+            texto("Hoy: " + f.texto() + (Calc.esShabat(hoy) ? " · Shabat" : "")
+                    + (fiesta == null ? "" : " · " + fiesta) + "\n" + rango(hoy, zona), 19, Color.WHITE);
+            mes(hoy);
+        }
 
         if (!Alarmas.puedeExactas(this)) {
             boton("Permitir alarmas exactas", () -> startActivity(new Intent(
                     Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))));
         }
 
-        interruptor("Alarmas activadas", "activas", true);
+        if (seccionLuna) {
+            interruptor("Alarmas del conteo por luna", "activasLuna", true);
+            interruptor("Repetir cada 7 días hasta la próxima luna llena", "semanal", false);
+        } else {
+            interruptor("Alarmas de Enoc y Jubileos", "activas", true);
+        }
 
         EditText antes = campo("Avisar cuántos minutos antes del atardecer", String.valueOf(p.getInt("antes", 30)));
         antes.setInputType(InputType.TYPE_CLASS_NUMBER);
@@ -92,13 +107,38 @@ public class MainActivity extends Activity {
         raiz.addView(new RelojSol(this), new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 getResources().getDisplayMetrics().widthPixels - 2 * m));
-        texto("\nPróximos Shabat y fiestas", 22, Color.rgb(244, 208, 111));
-        for (Calc.Evento e : Alarmas.lista(this)) {
-            texto("\n" + e.titulo, 18, Color.rgb(244, 208, 111));
-            texto(e.fecha.texto() + "\nEmpieza " + HORA.format(e.inicio.atZone(z))
-                    + "\nTermina " + HORA.format(e.fin.atZone(z)), 15, Color.WHITE);
+        if (seccionLuna) {
+            for (Luna.Shabat l : Alarmas.listaLuna(this)) {
+                texto("\n" + (l.semanal ? "Shabat semanal" : "Shabat") + ": empieza "
+                        + HORA.format(l.inicio.atZone(z)), 19, Color.rgb(244, 208, 111));
+                StringBuilder t = new StringBuilder("Luna llena: " + HORA.format(l.lunaLlena.atZone(z)));
+                if (!l.semanal) {
+                    for (int n = 4; n <= 7; n++) {
+                        t.append("\n\n").append(n == 7 ? "Día 7 (Shabat)" : "Día " + n).append('\n')
+                                .append(rango(l.dia4.plusDays(n - 4), z));
+                    }
+                } else {
+                    t.append('\n').append(rango(l.dia7, z));
+                }
+                texto(t.toString(), 15, Color.WHITE);
+            }
+        } else {
+            texto("\nPróximos Shabat y fiestas", 22, Color.rgb(244, 208, 111));
+            for (Calc.Evento e : Alarmas.lista(this)) {
+                texto("\n" + e.titulo, 18, Color.rgb(244, 208, 111));
+                texto(e.fecha.texto() + "\nEmpieza " + HORA.format(e.inicio.atZone(z))
+                        + "\nTermina " + HORA.format(e.fin.atZone(z)), 15, Color.WHITE);
+            }
         }
         setContentView(scroll);
+    }
+
+    private void pestana(LinearLayout fila, String t, boolean luna) {
+        Button b = new Button(this);
+        b.setText(t);
+        b.setEnabled(seccionLuna != luna);   // la sección abierta queda marcada
+        b.setOnClickListener(v -> { seccionLuna = luna; pintar(); });
+        fila.addView(b, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
     }
 
     /** Rejilla del mes mostrado; dorado = Shabat, azul = fiesta, marco = hoy. */

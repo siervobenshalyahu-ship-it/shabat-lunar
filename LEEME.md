@@ -2,6 +2,7 @@
 
 Año de 364 días (meses de 30, 30 y 31), Shabat semanal y fiestas de Jubileos.
 El año nuevo se fija en el miércoles más cercano al 20 de marzo (criterio práctico).
+El conteo por luna llena está en su propia sección, con alarmas aparte.
 
 1. Abre la sección **Releases** del repositorio.
 2. Descarga `CalendarioEnoc.apk` en el teléfono, ábrelo y permite instalar apps de origen desconocido.

@@ -19,32 +19,45 @@ final class Alarmas {
                 lat(c), lon(c), ZoneId.systemDefault());
     }
 
+    static List<Luna.Shabat> listaLuna(Context c) {
+        return Luna.proximos(Instant.now(), MAX, prefs(c).getBoolean("semanal", false),
+                lat(c), lon(c), ZoneId.systemDefault());
+    }
+
     static boolean puedeExactas(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         return Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
     }
 
-    /** Borra las alarmas anteriores y programa las de los próximos Shabat y fiestas. */
+    /** Borra las alarmas anteriores y programa las de cada sección activada. */
     static void programar(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
-        for (int i = 0; i < MAX; i++) am.cancel(pi(c, i, null));
-        if (!prefs(c).getBoolean("activas", true)) return;
+        for (int i = 0; i < 2 * MAX; i++) am.cancel(pi(c, i, null));
 
+        if (prefs(c).getBoolean("activas", true)) {
+            List<Calc.Evento> l = lista(c);
+            for (int i = 0; i < l.size(); i++) poner(c, i, l.get(i).inicio, l.get(i).titulo);
+        }
+        if (prefs(c).getBoolean("activasLuna", true)) {
+            List<Luna.Shabat> l = listaLuna(c);
+            for (int i = 0; i < l.size(); i++) poner(c, MAX + i, l.get(i).inicio, "Shabat por la luna");
+        }
+    }
+
+    private static void poner(Context c, int id, Instant inicio, String titulo) {
         long antes = prefs(c).getInt("antes", 30) * 60L;
-        List<Calc.Evento> l = lista(c);
-        for (int i = 0; i < l.size(); i++) {
-            Instant cuando = l.get(i).inicio.minusSeconds(antes);
-            if (!cuando.isAfter(Instant.now())) continue;
-            String texto = l.get(i).titulo + (antes == 0 ? ": comienza ahora, al atardecer."
-                    : ": comienza al atardecer, en " + antes / 60 + " minutos.");
-            long ms = cuando.toEpochMilli();
-            if (puedeExactas(c)) {
-                PendingIntent abrir = PendingIntent.getActivity(c, 0,
-                        new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-                am.setAlarmClock(new AlarmManager.AlarmClockInfo(ms, abrir), pi(c, i, texto));
-            } else {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi(c, i, texto));
-            }
+        Instant cuando = inicio.minusSeconds(antes);
+        if (!cuando.isAfter(Instant.now())) return;
+        String texto = titulo + (antes == 0 ? ": comienza ahora, al atardecer."
+                : ": comienza al atardecer, en " + antes / 60 + " minutos.");
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        long ms = cuando.toEpochMilli();
+        if (puedeExactas(c)) {
+            PendingIntent abrir = PendingIntent.getActivity(c, 0,
+                    new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(ms, abrir), pi(c, id, texto));
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi(c, id, texto));
         }
     }
 
