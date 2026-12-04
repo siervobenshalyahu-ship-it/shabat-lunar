@@ -6,7 +6,8 @@ Tres secciones:
 - **Jubileos y Qumrán:** Shabat semanal y fiestas. Con alarmas.
 
 El año de 364 días empieza el miércoles más cercano al 20 de marzo (criterio práctico).
-Incluye un reloj de sol.
+Portada con un desierto: sol, luna en su fase, estrellas, Pléyades y telescopio según la hora.
+Reloj de sol y de luna, modo claro u oscuro y brillo según el sol.
 
 1. Abre la sección **Releases** del repositorio.
 2. Descarga `Calendarios.apk` en el teléfono, ábrelo y permite instalar apps de origen desconocido.
