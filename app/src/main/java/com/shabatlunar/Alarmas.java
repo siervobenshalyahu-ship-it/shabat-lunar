@@ -15,8 +15,11 @@ final class Alarmas {
     static double lon(Context c) { return prefs(c).getFloat("lon", -66.9036f); }
 
     static List<Calc.Evento> lista(Context c) {
-        return Calc.proximos(Instant.now(), MAX,
-                lat(c), lon(c), ZoneId.systemDefault());
+        return Calc.proximos(Instant.now(), MAX, false, lat(c), lon(c), ZoneId.systemDefault());
+    }
+
+    static List<Calc.Evento> listaEnoc(Context c) {
+        return Calc.proximos(Instant.now(), MAX, true, lat(c), lon(c), ZoneId.systemDefault());
     }
 
     static List<Luna.Shabat> listaLuna(Context c) {
@@ -32,11 +35,22 @@ final class Alarmas {
     /** Borra las alarmas anteriores y programa las de cada sección activada. */
     static void programar(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
-        for (int i = 0; i < 2 * MAX; i++) am.cancel(pi(c, i, null));
+        for (int i = 0; i < 3 * MAX; i++) am.cancel(pi(c, i, null));
 
+        // Si Enoc ya avisa un día, Jubileos no repite la alarma de ese mismo atardecer
+        java.util.Set<java.time.LocalDate> avisados = new java.util.HashSet<>();
+        if (prefs(c).getBoolean("activasEnoc", true)) {
+            List<Calc.Evento> l = listaEnoc(c);
+            for (int i = 0; i < l.size(); i++) {
+                poner(c, 2 * MAX + i, l.get(i).inicio, l.get(i).titulo);
+                avisados.add(l.get(i).civil);
+            }
+        }
         if (prefs(c).getBoolean("activas", true)) {
             List<Calc.Evento> l = lista(c);
-            for (int i = 0; i < l.size(); i++) poner(c, i, l.get(i).inicio, l.get(i).titulo);
+            for (int i = 0; i < l.size(); i++) {
+                if (!avisados.contains(l.get(i).civil)) poner(c, i, l.get(i).inicio, l.get(i).titulo);
+            }
         }
         if (prefs(c).getBoolean("activasLuna", true)) {
             List<Luna.Shabat> l = listaLuna(c);

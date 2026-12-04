@@ -64,6 +64,22 @@ public final class Calc {
         return null;
     }
 
+    /** Fiestas que YHWH manda en el Tanaj, con su cita; null si no hay. */
+    public static String fiestaTanaj(Fecha f) {
+        int m = f.mes, d = f.dia;
+        if (m == 1 && d == 14) return "Pésaj (Lv 23:5)";
+        if (m == 1 && d >= 15 && d <= 21) return "Panes sin levadura (Lv 23:6-8)";
+        if (m == 1 && d == 26) return "Primicias, gavilla mecida (Lv 23:10-11)";
+        if (m == 2 && d == 14) return "Segundo Pésaj (Nm 9:10-11)";
+        if (m == 3 && d == 15) return "Shavuot, semanas (Lv 23:15-21)";
+        if (m == 7 && d == 1) return "Yom Teruá, trompetas (Lv 23:24)";
+        if (m == 7 && d == 10) return "Yom Kipur, expiación (Lv 23:27)";
+        if (m == 7 && d >= 15 && d <= 21) return "Sucot, cabañas (Lv 23:34)";
+        if (m == 7 && d == 22) return "Asamblea del octavo día (Lv 23:36)";
+        if (m > 0 && d == 1) return "Principio de mes (Nm 28:11)";
+        return null;
+    }
+
     public static boolean esShabat(LocalDate d) { return d.getDayOfWeek() == DayOfWeek.SATURDAY; }
 
     private static double sin(double g) { return Math.sin(Math.toRadians(g)); }
@@ -113,10 +129,11 @@ public final class Calc {
     }
 
     /** Próximos Shabat y fiestas que no han terminado. */
-    public static List<Evento> proximos(Instant ahora, int cuantos, double lat, double lon, ZoneId z) {
+    public static List<Evento> proximos(Instant ahora, int cuantos, boolean tanaj,
+                                        double lat, double lon, ZoneId z) {
         List<Evento> r = new ArrayList<>();
         for (LocalDate d = ahora.atZone(z).toLocalDate().minusDays(1); r.size() < cuantos; d = d.plusDays(1)) {
-            String f = fiesta(fecha(d));
+            String f = tanaj ? fiestaTanaj(fecha(d)) : fiesta(fecha(d));
             if (esShabat(d)) f = f == null ? "Shabat" : "Shabat · " + f;
             if (f == null) continue;
             Evento e = new Evento(d, f, lat, lon, z);

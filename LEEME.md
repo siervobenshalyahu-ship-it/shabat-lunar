@@ -2,7 +2,7 @@
 
 Tres secciones:
 - **Lunisolar:** la luna llena es el día 4 y el 7.º día es Shabat. Con alarmas.
-- **Enoc:** año de 364 días del Libro de las Luminarias, con portales y partes de luz y noche.
+- **Enoc:** año de 364 días del Libro de las Luminarias, con portales, Shabat y fiestas del Tanaj. Con alarmas.
 - **Jubileos y Qumrán:** Shabat semanal y fiestas. Con alarmas.
 
 El año de 364 días empieza el miércoles más cercano al 20 de marzo (criterio práctico).

@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
         texto(seccion == LUNISOLAR
                 ? "La luna llena marca el día 4 y el 7.º día es Shabat."
                 : seccion == ENOC
-                ? "Libro de las Luminarias (1 Enoc 72–82): 364 días, portales del sol y partes de luz y noche."
+                ? "Luminarias de Enoc: 364 días y portales del sol, con los Shabat y las fiestas del Tanaj."
                 : "Año de 364 días, Shabat semanal y fiestas de Jubileos y Qumrán.", 15, tenue);
         ZoneId zona = ZoneId.systemDefault();
         LocalDate hoy = Calc.diaBiblico(Instant.now(), Alarmas.lat(this), Alarmas.lon(this), zona);
@@ -120,10 +120,9 @@ public class MainActivity extends Activity {
         } else {
             Calc.Fecha f = Calc.fecha(hoy);
             String extra = "";
-            if (seccion == JUBILEOS) {
-                if (Calc.esShabat(hoy)) extra += " · Shabat";
-                if (Calc.fiesta(f) != null) extra += " · " + Calc.fiesta(f);
-            }
+            if (Calc.esShabat(hoy)) extra += " · Shabat";
+            String deHoy = seccion == ENOC ? Calc.fiestaTanaj(f) : Calc.fiesta(f);
+            if (deHoy != null) extra += " · " + deHoy;
             texto("Hoy: " + f.texto() + extra + "\n" + rango(hoy, zona), 19, tinta);
             mes(hoy);
         }
@@ -136,7 +135,9 @@ public class MainActivity extends Activity {
         if (seccion == LUNISOLAR) {
             interruptor("Alarmas del calendario lunisolar", "activasLuna", true);
             interruptor("Repetir cada 7 días hasta la próxima luna llena", "semanal", false);
-        } else if (seccion == JUBILEOS) {
+        } else if (seccion == ENOC) {
+            interruptor("Alarmas de Enoc (Shabat y fiestas del Tanaj)", "activasEnoc", true);
+        } else {
             interruptor("Alarmas de Jubileos y Qumrán", "activas", true);
         }
 
@@ -176,9 +177,9 @@ public class MainActivity extends Activity {
                 }
                 texto(t.toString(), 15, tinta);
             }
-        } else if (seccion == JUBILEOS) {
+        } else {
             texto("\nPróximos Shabat y fiestas", 22, acento);
-            for (Calc.Evento e : Alarmas.lista(this)) {
+            for (Calc.Evento e : seccion == ENOC ? Alarmas.listaEnoc(this) : Alarmas.lista(this)) {
                 texto("\n" + e.titulo, 18, acento);
                 texto(e.fecha.texto() + "\nEmpieza " + HORA.format(e.inicio.atZone(z))
                         + "\nTermina " + HORA.format(e.fin.atZone(z)), 15, tinta);
@@ -212,7 +213,7 @@ public class MainActivity extends Activity {
         if (seccion == ENOC) {
             texto("Portal " + PORTAL[verMes - 1] + " del sol. Al terminar el mes: luz " + LUZ[verMes - 1]
                     + " partes, noche " + (18 - LUZ[verMes - 1]) + ".", 15, tinta);
-            texto("Segunda cifra: fecha civil. Verde: día 31, que completa la estación.", 12, tenue);
+            texto("Segunda cifra: fecha civil. Dorado: Shabat. Azul: fiesta o principio de mes. Verde: día 31.", 12, tenue);
         } else {
             texto("Segunda cifra: fecha civil. Dorado: Shabat. Azul: fiesta.", 12, tenue);
         }
@@ -224,12 +225,10 @@ public class MainActivity extends Activity {
         for (int n = 1; n <= largo; n++, d = d.plusDays(1), col++) {
             if (col == 7) { fila = fila(); col = 0; }
             int fondo;
-            if (seccion == ENOC) {
-                fondo = n == 31 ? Color.rgb(35, 110, 70) : 0;
-            } else {
-                fondo = Calc.esShabat(d) ? Color.rgb(125, 95, 15)
-                        : Calc.fiesta(Calc.fecha(d)) != null ? Color.rgb(40, 85, 160) : 0;
-            }
+            String marcada = seccion == ENOC ? Calc.fiestaTanaj(Calc.fecha(d)) : Calc.fiesta(Calc.fecha(d));
+            fondo = Calc.esShabat(d) ? Color.rgb(125, 95, 15)
+                    : marcada != null ? Color.rgb(40, 85, 160)
+                    : seccion == ENOC && n == 31 ? Color.rgb(35, 110, 70) : 0;
             TextView v = celda(fila, n + "\n" + d.getDayOfMonth() + "/" + d.getMonthValue(), fondo);
             if (d.equals(hoy)) {
                 GradientDrawable g = new GradientDrawable();
