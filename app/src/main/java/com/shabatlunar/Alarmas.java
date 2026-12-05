@@ -27,6 +27,11 @@ final class Alarmas {
                 lat(c), lon(c), ZoneId.systemDefault());
     }
 
+    static List<Hebreo.Dia> listaHebrea(Context c, boolean caraita) {
+        return Hebreo.proximos(Instant.now(), MAX, caraita, prefs(c).getInt("aviv", 0),
+                lat(c), lon(c), ZoneId.systemDefault());
+    }
+
     static boolean puedeExactas(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         return Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
@@ -35,7 +40,7 @@ final class Alarmas {
     /** Borra las alarmas anteriores y programa las de cada sección activada. */
     static void programar(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
-        for (int i = 0; i < 3 * MAX; i++) am.cancel(pi(c, i, null));
+        for (int i = 0; i < 5 * MAX; i++) am.cancel(pi(c, i, null));
 
         // Si Enoc ya avisa un día, Jubileos no repite la alarma de ese mismo atardecer
         java.util.Set<java.time.LocalDate> avisados = new java.util.HashSet<>();
@@ -49,7 +54,18 @@ final class Alarmas {
         if (prefs(c).getBoolean("activas", true)) {
             List<Calc.Evento> l = lista(c);
             for (int i = 0; i < l.size(); i++) {
-                if (!avisados.contains(l.get(i).civil)) poner(c, i, l.get(i).inicio, l.get(i).titulo);
+                if (avisados.add(l.get(i).civil)) poner(c, i, l.get(i).inicio, l.get(i).titulo);
+            }
+        }
+        // Judío y caraíta: apagadas al principio; no repiten un atardecer ya avisado
+        for (int k = 0; k < 2; k++) {
+            if (!prefs(c).getBoolean(k == 0 ? "activasJudio" : "activasCaraita", false)) continue;
+            List<Hebreo.Dia> l = listaHebrea(c, k == 1);
+            for (int i = 0; i < l.size(); i++) {
+                if (avisados.add(l.get(i).civil)) {
+                    poner(c, (3 + k) * MAX + i, Calc.atardecer(l.get(i).civil.minusDays(1), lat(c), lon(c),
+                            ZoneId.systemDefault()), l.get(i).nombre);
+                }
             }
         }
         if (prefs(c).getBoolean("activasLuna", true)) {

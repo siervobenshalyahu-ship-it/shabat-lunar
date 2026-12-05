@@ -23,10 +23,12 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("d/M", Locale.US);
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("H:mm", Locale.US);
-    private static final int LUNISOLAR = 0, ENOC = 1, JUBILEOS = 2, RELOJ = 3, AJUSTES = 4;
-    private static final String[] ICONOS = {"☾", "☀", "✦", "◷", "⚙"};
+    private static final int LUNISOLAR = 0, ENOC = 1, JUBILEOS = 2, RELOJ = 3, AJUSTES = 4, JUDIO = 5, CARAITA = 6;
+    private static final int[] ORDEN = {LUNISOLAR, ENOC, JUBILEOS, JUDIO, CARAITA, RELOJ, AJUSTES};
+    private static final String[] ICONOS = {"☾", "☀", "✦", "◷", "⚙", "✡", "🌿"};
     private static final String[] NOMBRES = {"Calendario lunisolar", "Calendario de Enoc",
-            "Jubileos y Qumrán", "Reloj de sol y de luna", "Ajustes"};
+            "Jubileos y Qumrán", "Reloj de sol y de luna", "Ajustes",
+            "Calendario judío actual", "Calendario caraíta (estimado)"};
     private static final int[] PORTAL = {4, 5, 6, 6, 5, 4, 3, 2, 1, 1, 2, 3};
     private static final int[] LUZ = {10, 11, 12, 11, 10, 9, 8, 7, 6, 7, 8, 9};
 
@@ -128,9 +130,9 @@ public class MainActivity extends Activity {
         seccion = Alarmas.prefs(this).getInt("seccion", LUNISOLAR);
 
         LinearLayout pestanas = fila();
-        for (int i = 0; i < ICONOS.length; i++) {
+        for (int i : ORDEN) {
             final int cual = i;
-            celda(pestanas, ICONOS[i], 22, seccion == i ? acento : panel,
+            celda(pestanas, ICONOS[i], 20, seccion == i ? acento : panel,
                     seccion == i ? (deDia ? Color.WHITE : Color.BLACK) : tinta, () -> {
                 Alarmas.prefs(this).edit().putInt("seccion", cual).apply();
                 aviso(NOMBRES[cual]);
@@ -172,12 +174,37 @@ public class MainActivity extends Activity {
                 linea(icono(e.civil) + " " + e.fecha.mes + "·" + e.fecha.dia + "   " + momento(e.inicio, z),
                         e.titulo);
             }
+        } else if (seccion == JUDIO || seccion == CARAITA) {
+            hebreo(seccion == CARAITA, hoy);
         } else if (seccion == RELOJ) {
             int lado = getResources().getDisplayMetrics().widthPixels - 2 * m;
             raiz.addView(new RelojSol(this), new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, lado));
         } else {
             ajustes();
+        }
+    }
+
+    private void hebreo(boolean caraita, LocalDate hoy) {
+        SharedPreferences p = Alarmas.prefs(this);
+        int ajuste = p.getInt("aviv", 0);
+        Hebreo.Dia h = caraita ? Hebreo.diaCaraita(hoy, ajuste) : Hebreo.diaJudio(hoy);
+        linea((caraita ? "≈ " : "") + h.mes + "·" + h.dia + "   " + h.marca,
+                (h.nombre == null ? "Hoy" : h.nombre) + " · mes " + h.mes + ", día " + h.dia);
+        interruptor(caraita ? "🔔 🌿" : "🔔 ✡", caraita ? "activasCaraita" : "activasJudio", false);
+        if (caraita) {
+            boton("🌾 Aviv " + (ajuste > 0 ? "+" : "") + ajuste, () -> {
+                p.edit().putInt("aviv", ajuste == 1 ? -1 : ajuste + 1).apply();
+                aviso("Mes de Aviv: ajuste según la cebada");
+                pintar();
+            });
+        }
+        ZoneId z = ZoneId.systemDefault();
+        int n = 0;
+        for (Hebreo.Dia d : Alarmas.listaHebrea(this, caraita)) {
+            if (n++ == 10) break;
+            Instant inicio = Calc.atardecer(d.civil.minusDays(1), Alarmas.lat(this), Alarmas.lon(this), z);
+            linea((caraita ? "≈ " : "") + d.marca + "  " + d.mes + "·" + d.dia + "   " + momento(inicio, z), d.nombre);
         }
     }
 
@@ -201,7 +228,7 @@ public class MainActivity extends Activity {
             }
         });
         boton("🔔 ▶", () -> AlarmaReceiver.avisar(this, "Así sonará tu alarma."));
-        texto("☾ lunisolar · ☀ Enoc · ✦ Jubileos\n★ Shabat · ▲ fiesta · ● mes nuevo\n▼ atardecer · ○ luna llena\n"
+        texto("☾ lunisolar · ☀ Enoc · ✦ Jubileos\n✡ judío · 🌿 caraíta (≈ estimado)\n★ Shabat · ▲ fiesta · ● mes nuevo · ▽ ayuno\n▼ atardecer · ○ luna llena\n"
                 + "↻7 repetir semanal · ☼↓ brillo\nVideos: Dola AI", 15, tinta);
     }
 
