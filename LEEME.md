@@ -7,6 +7,7 @@ Tres secciones:
 
 El año de 364 días empieza el miércoles más cercano al 20 de marzo (criterio práctico).
 Portada con un desierto: sol, luna en su fase, estrellas, Pléyades y telescopio según la hora.
+Videos de portada para el día y la noche (aportados por el autor).
 Reloj de sol y de luna, modo claro u oscuro y brillo según el sol.
 
 1. Abre la sección **Releases** del repositorio.

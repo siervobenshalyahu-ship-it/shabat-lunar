@@ -97,6 +97,8 @@ public class MainActivity extends Activity {
 
         seccion = p.getInt("seccion", LUNISOLAR);
         int ancho = getResources().getDisplayMetrics().widthPixels - 2 * m;
+        portada(ancho);
+        texto("\nEl cielo ahora", 22, acento);
         raiz.addView(new Cielo(this), new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, (int) (ancho * 1.15f)));
         texto("\nReloj de sol y de luna", 22, acento);
@@ -189,6 +191,29 @@ public class MainActivity extends Activity {
         final ScrollView actual = scroll;
         actual.post(() -> actual.scrollTo(0, posicion));   // no saltar arriba al cambiar algo
         brillo();
+    }
+
+    /** Video de portada sin sonido: dunas y reloj de sol de día, telescopio de noche. */
+    private void portada(int ancho) {
+        VideoView v = new VideoView(this);
+        if (Build.VERSION.SDK_INT >= 26) {
+            v.setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE);   // no corta tu música
+        }
+        v.setFocusable(false);
+        v.setFocusableInTouchMode(false);
+        v.setVideoURI(Uri.parse("android.resource://" + getPackageName() + "/"
+                + (deDia ? R.raw.portada_dia : R.raw.portada_noche)));
+        v.setOnPreparedListener(mp -> {
+            mp.setVolume(0, 0);
+            mp.setLooping(true);
+            v.start();
+        });
+        v.setOnErrorListener((mp, que, extra) -> {   // si no se puede reproducir, se oculta
+            v.setVisibility(android.view.View.GONE);
+            return true;
+        });
+        // se muestra el cuadro completo: día 16:9, noche 9:16
+        raiz.addView(v, new LinearLayout.LayoutParams(ancho, deDia ? ancho * 9 / 16 : ancho * 16 / 9));
     }
 
     private void pestana(String t, int cual) {
