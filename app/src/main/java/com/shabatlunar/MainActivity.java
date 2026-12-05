@@ -6,29 +6,35 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.view.Gravity;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
 import android.widget.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
+/** Interfaz compacta sobre el video: números y símbolos; al tocar se ve el nombre. */
 public class MainActivity extends Activity {
-    private static final Locale ES = new Locale("es", "VE");
-    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("EEEE d MMM yyyy, h:mm a", ES);
-    private LinearLayout raiz;
-    private ScrollView scroll;
-    private int verAnio, verMes;
-    private static final int LUNISOLAR = 0, ENOC = 1, JUBILEOS = 2;
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("d/M", Locale.US);
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("H:mm", Locale.US);
+    private static final int LUNISOLAR = 0, ENOC = 1, JUBILEOS = 2, RELOJ = 3, AJUSTES = 4;
+    private static final String[] ICONOS = {"☾", "☀", "✦", "◷", "⚙"};
+    private static final String[] NOMBRES = {"Calendario lunisolar", "Calendario de Enoc",
+            "Jubileos y Qumrán", "Reloj de sol y de luna", "Ajustes"};
     private static final int[] PORTAL = {4, 5, 6, 6, 5, 4, 3, 2, 1, 1, 2, 3};
     private static final int[] LUZ = {10, 11, 12, 11, 10, 9, 8, 7, 6, 7, 8, 9};
-    private int seccion;
+
+    private LinearLayout raiz;
+    private VideoView video;
+    private int seccion, verAnio, verMes, m;
     private boolean deDia;
-    private int fondoApp, tinta, tenue, acento;
+    private int tinta, acento, panel;
     private final Runnable luzDelSol = new Runnable() {
         @Override public void run() {
             if (haySol() != deDia) { recreate(); return; }
@@ -51,220 +57,214 @@ public class MainActivity extends Activity {
         getWindow().setAttributes(lp);
     }
 
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+
     @Override protected void onCreate(Bundle b) {
         deDia = haySol();
         setTheme(deDia ? android.R.style.Theme_Material_Light_NoActionBar
                 : android.R.style.Theme_Material_NoActionBar);
         super.onCreate(b);
-        fondoApp = deDia ? Color.rgb(253, 244, 224) : Color.rgb(10, 13, 32);
-        tinta = deDia ? Color.rgb(48, 30, 12) : Color.WHITE;
-        tenue = deDia ? Color.rgb(110, 85, 55) : Color.LTGRAY;
-        acento = deDia ? Color.rgb(160, 75, 10) : Color.rgb(244, 208, 111);
-        getWindow().setStatusBarColor(fondoApp);
-        getWindow().setNavigationBarColor(fondoApp);
-        if (deDia) getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        tinta = deDia ? Color.rgb(40, 24, 8) : Color.WHITE;
+        acento = deDia ? Color.rgb(140, 62, 0) : Color.rgb(244, 208, 111);
+        panel = deDia ? Color.argb(185, 255, 246, 228) : Color.argb(150, 8, 12, 32);
+        m = dp(10);
+        armar();
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         }
     }
 
+    /** Fondo: cielo del color del video y, abajo, el video completo sin recortar. */
+    private void armar() {
+        int cielo = deDia ? Color.rgb(95, 115, 135) : Color.rgb(24, 30, 52);
+        getWindow().setStatusBarColor(cielo);
+        getWindow().setNavigationBarColor(Color.BLACK);
+        FrameLayout marco = new FrameLayout(this);
+        marco.setBackgroundColor(cielo);
+        marco.setFitsSystemWindows(true);
+
+        video = new VideoView(this);
+        if (Build.VERSION.SDK_INT >= 26) video.setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE);
+        video.setFocusable(false);
+        video.setVideoURI(Uri.parse("android.resource://" + getPackageName() + "/"
+                + (deDia ? R.raw.portada_dia : R.raw.portada_noche)));
+        video.setOnPreparedListener(mp -> {
+            mp.setVolume(0, 0);
+            mp.setLooping(true);
+            video.start();
+        });
+        video.setOnErrorListener((mp, que, extra) -> { video.setVisibility(View.GONE); return true; });
+        marco.addView(video, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+
+        ScrollView scroll = new ScrollView(this);
+        raiz = new LinearLayout(this);
+        raiz.setOrientation(LinearLayout.VERTICAL);
+        raiz.setPadding(m, m, m, m);
+        scroll.addView(raiz);
+        marco.addView(scroll);
+        setContentView(marco);
+    }
+
     @Override protected void onPause() {
-        if (raiz != null) raiz.removeCallbacks(luzDelSol);
+        raiz.removeCallbacks(luzDelSol);
         super.onPause();
     }
 
     @Override protected void onResume() {
         super.onResume();
         if (haySol() != deDia) { recreate(); return; }
+        video.start();
         pintar();
+        raiz.removeCallbacks(luzDelSol);
+        raiz.postDelayed(luzDelSol, 60000);
     }
 
     private void pintar() {
         Alarmas.programar(this);
-        SharedPreferences p = Alarmas.prefs(this);
-        final int posicion = scroll == null ? 0 : scroll.getScrollY();
-        scroll = new ScrollView(this);
-        scroll.setBackgroundColor(fondoApp);
-        scroll.setFitsSystemWindows(true);
-        if (raiz != null) raiz.removeCallbacks(luzDelSol);
-        raiz = new LinearLayout(this);
-        raiz.postDelayed(luzDelSol, 60000);
-        raiz.setOrientation(LinearLayout.VERTICAL);
-        int m = (int) (20 * getResources().getDisplayMetrics().density);
-        raiz.setPadding(m, m, m, m);
-        scroll.addView(raiz);
+        brillo();
+        raiz.removeAllViews();
+        seccion = Alarmas.prefs(this).getInt("seccion", LUNISOLAR);
 
-        seccion = p.getInt("seccion", LUNISOLAR);
-        int ancho = getResources().getDisplayMetrics().widthPixels - 2 * m;
-        portada(ancho);
-        texto("\nEl cielo ahora", 22, acento);
-        raiz.addView(new Cielo(this), new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, (int) (ancho * 1.15f)));
-        texto("\nReloj de sol y de luna", 22, acento);
-        raiz.addView(new RelojSol(this), new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                getResources().getDisplayMetrics().widthPixels - 2 * m));
-        interruptor("Bajar el brillo según el sol", "brillo", true);
-        texto("Calendarios", 28, acento);
-        pestana("Calendario lunisolar", LUNISOLAR);
-        pestana("Calendario de Enoc", ENOC);
-        pestana("Jubileos y Qumrán", JUBILEOS);
-        texto(seccion == LUNISOLAR
-                ? "La luna llena marca el día 4 y el 7.º día es Shabat."
-                : seccion == ENOC
-                ? "Luminarias de Enoc: 364 días y portales del sol, con los Shabat y las fiestas del Tanaj."
-                : "Año de 364 días, Shabat semanal y fiestas de Jubileos y Qumrán.", 15, tenue);
-        ZoneId zona = ZoneId.systemDefault();
-        LocalDate hoy = Calc.diaBiblico(Instant.now(), Alarmas.lat(this), Alarmas.lon(this), zona);
-        if (seccion == LUNISOLAR) {
-            texto("Día actual\n" + rango(hoy, zona), 19, tinta);
-        } else {
-            Calc.Fecha f = Calc.fecha(hoy);
-            String extra = "";
-            if (Calc.esShabat(hoy)) extra += " · Shabat";
-            String deHoy = seccion == ENOC ? Calc.fiestaTanaj(f) : Calc.fiesta(f);
-            if (deHoy != null) extra += " · " + deHoy;
-            texto("Hoy: " + f.texto() + extra + "\n" + rango(hoy, zona), 19, tinta);
-            mes(hoy);
+        LinearLayout pestanas = fila();
+        for (int i = 0; i < ICONOS.length; i++) {
+            final int cual = i;
+            celda(pestanas, ICONOS[i], 22, seccion == i ? acento : panel,
+                    seccion == i ? (deDia ? Color.WHITE : Color.BLACK) : tinta, () -> {
+                Alarmas.prefs(this).edit().putInt("seccion", cual).apply();
+                aviso(NOMBRES[cual]);
+                pintar();
+            });
         }
+
+        ZoneId z = ZoneId.systemDefault();
+        double lat = Alarmas.lat(this), lon = Alarmas.lon(this);
+        LocalDate hoy = Calc.diaBiblico(Instant.now(), lat, lon, z);
+        Calc.Fecha f = Calc.fecha(hoy);
+        double[] luna = Astro.luna(Instant.now(), lat, lon);
+        texto(f.mes + "·" + f.dia + (Calc.esShabat(hoy) ? " ★" : "")
+                + "   " + faseIcono(luna[2], luna[3] > 0) + Math.round(luna[2] * 100) + "%"
+                + "   ▼" + HORA.format(Calc.atardecer(hoy, lat, lon, z).atZone(z)), 22, acento);
 
         if (!Alarmas.puedeExactas(this)) {
-            boton("Permitir alarmas exactas", () -> startActivity(new Intent(
-                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))));
+            boton("🔔 ⚠", () -> startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    Uri.parse("package:" + getPackageName()))));
         }
 
         if (seccion == LUNISOLAR) {
-            interruptor("Alarmas del calendario lunisolar", "activasLuna", true);
-            interruptor("Repetir cada 7 días hasta la próxima luna llena", "semanal", false);
-        } else if (seccion == ENOC) {
-            interruptor("Alarmas de Enoc (Shabat y fiestas del Tanaj)", "activasEnoc", true);
+            interruptor("🔔 ☾", "activasLuna", true);
+            interruptor("↻ 7", "semanal", false);
+            int n = 0;
+            for (Luna.Shabat s : Alarmas.listaLuna(this)) {
+                if (n++ == 4) break;
+                linea("★ " + momento(s.inicio, z) + " → " + momento(s.fin, z)
+                                + "\n○ " + FECHA.format(s.lunaLlena.atZone(z)),
+                        "Shabat lunisolar. ○ es la luna llena.");
+            }
+        } else if (seccion == ENOC || seccion == JUBILEOS) {
+            mes(hoy);
+            if (seccion == ENOC) interruptor("🔔 ☀", "activasEnoc", true);
+            else interruptor("🔔 ✦", "activas", true);
+            int n = 0;
+            for (Calc.Evento e : seccion == ENOC ? Alarmas.listaEnoc(this) : Alarmas.lista(this)) {
+                if (n++ == 4) break;
+                linea(icono(e.civil) + " " + e.fecha.mes + "·" + e.fecha.dia + "   " + momento(e.inicio, z),
+                        e.titulo);
+            }
+        } else if (seccion == RELOJ) {
+            int lado = getResources().getDisplayMetrics().widthPixels - 2 * m;
+            raiz.addView(new RelojSol(this), new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, lado));
         } else {
-            interruptor("Alarmas de Jubileos y Qumrán", "activas", true);
+            ajustes();
         }
+    }
 
-        EditText antes = campo("Avisar cuántos minutos antes del atardecer", String.valueOf(p.getInt("antes", 30)));
-        antes.setInputType(InputType.TYPE_CLASS_NUMBER);
-        EditText lat = campo("Latitud (para la hora del atardecer)", String.valueOf((float) Alarmas.lat(this)));
-        EditText lon = campo("Longitud (oeste en negativo)", String.valueOf((float) Alarmas.lon(this)));
-        boton("Guardar ajustes", () -> {
+    private void ajustes() {
+        SharedPreferences p = Alarmas.prefs(this);
+        interruptor("☼ ↓", "brillo", true);
+        EditText antes = campo("◔ min", String.valueOf(p.getInt("antes", 30)));
+        EditText lat = campo("↕ lat", String.valueOf((float) Alarmas.lat(this)));
+        EditText lon = campo("↔ lon", String.valueOf((float) Alarmas.lon(this)));
+        boton("💾", () -> {
             try {
                 int a = Integer.parseInt(antes.getText().toString().trim());
                 float la = Float.parseFloat(lat.getText().toString().trim());
                 float lo = Float.parseFloat(lon.getText().toString().trim());
                 if (a < 0 || a > 1440 || Math.abs(la) > 66 || Math.abs(lo) > 180) throw new NumberFormatException();
                 p.edit().putInt("antes", a).putFloat("lat", la).putFloat("lon", lo).apply();
-                Toast.makeText(this, "Ajustes guardados", Toast.LENGTH_SHORT).show();
+                aviso("✔");
                 pintar();
             } catch (NumberFormatException e) {
-                Toast.makeText(this, "Revisa los números: minutos 0 a 1440, latitud -66 a 66, longitud -180 a 180",
-                        Toast.LENGTH_LONG).show();
+                aviso("✖  min 0–1440 · lat ±66 · lon ±180");
             }
         });
-        boton("Probar la alarma ahora", () -> AlarmaReceiver.avisar(this, "Así sonará tu alarma."));
-
-        ZoneId z = ZoneId.systemDefault();
-        if (seccion == LUNISOLAR) {
-            for (Luna.Shabat l : Alarmas.listaLuna(this)) {
-                texto("\n" + (l.semanal ? "Shabat semanal" : "Shabat") + ": empieza "
-                        + HORA.format(l.inicio.atZone(z)), 19, acento);
-                StringBuilder t = new StringBuilder("Luna llena: " + HORA.format(l.lunaLlena.atZone(z)));
-                if (!l.semanal) {
-                    for (int n = 4; n <= 7; n++) {
-                        t.append("\n\n").append(n == 7 ? "Día 7 (Shabat)" : "Día " + n).append('\n')
-                                .append(rango(l.dia4.plusDays(n - 4), z));
-                    }
-                } else {
-                    t.append('\n').append(rango(l.dia7, z));
-                }
-                texto(t.toString(), 15, tinta);
-            }
-        } else {
-            texto("\nPróximos Shabat y fiestas", 22, acento);
-            for (Calc.Evento e : seccion == ENOC ? Alarmas.listaEnoc(this) : Alarmas.lista(this)) {
-                texto("\n" + e.titulo, 18, acento);
-                texto(e.fecha.texto() + "\nEmpieza " + HORA.format(e.inicio.atZone(z))
-                        + "\nTermina " + HORA.format(e.fin.atZone(z)), 15, tinta);
-            }
-        }
-        setContentView(scroll);
-        final ScrollView actual = scroll;
-        actual.post(() -> actual.scrollTo(0, posicion));   // no saltar arriba al cambiar algo
-        brillo();
+        boton("🔔 ▶", () -> AlarmaReceiver.avisar(this, "Así sonará tu alarma."));
+        texto("☾ lunisolar · ☀ Enoc · ✦ Jubileos\n★ Shabat · ▲ fiesta · ● mes nuevo\n▼ atardecer · ○ luna llena\n"
+                + "↻7 repetir semanal · ☼↓ brillo\nVideos: Dola AI", 15, tinta);
     }
 
-    /** Video de portada sin sonido: dunas y reloj de sol de día, telescopio de noche. */
-    private void portada(int ancho) {
-        VideoView v = new VideoView(this);
-        if (Build.VERSION.SDK_INT >= 26) {
-            v.setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE);   // no corta tu música
-        }
-        v.setFocusable(false);
-        v.setFocusableInTouchMode(false);
-        v.setVideoURI(Uri.parse("android.resource://" + getPackageName() + "/"
-                + (deDia ? R.raw.portada_dia : R.raw.portada_noche)));
-        v.setOnPreparedListener(mp -> {
-            mp.setVolume(0, 0);
-            mp.setLooping(true);
-            v.start();
-        });
-        v.setOnErrorListener((mp, que, extra) -> {   // si no se puede reproducir, se oculta
-            v.setVisibility(android.view.View.GONE);
-            return true;
-        });
-        // se muestra el cuadro completo: día 16:9, noche 9:16
-        raiz.addView(v, new LinearLayout.LayoutParams(ancho, deDia ? ancho * 9 / 16 : ancho * 16 / 9));
+    /** ★ Shabat, ▲ fiesta, ● principio de mes. */
+    private String icono(LocalDate d) {
+        String f = seccion == ENOC ? Calc.fiestaTanaj(Calc.fecha(d)) : Calc.fiesta(Calc.fecha(d));
+        String fiesta = f == null ? "" : f.startsWith("Principio") ? "●" : "▲";
+        return (Calc.esShabat(d) ? "★" : "") + fiesta;
     }
 
-    private void pestana(String t, int cual) {
-        Button b = new Button(this);
-        b.setText(seccion == cual ? "● " + t : t);
-        b.setOnClickListener(v -> {
-            Alarmas.prefs(this).edit().putInt("seccion", cual).apply();
-            pintar();
-        });
-        raiz.addView(b);
+    private static String faseIcono(double k, boolean crece) {
+        if (k < 0.03) return "🌑";
+        if (k > 0.97) return "🌕";
+        if (k < 0.35) return crece ? "🌒" : "🌘";
+        if (k < 0.65) return crece ? "🌓" : "🌗";
+        return crece ? "🌔" : "🌖";
     }
 
-    /** Rejilla del mes mostrado; el marco es hoy. */
+    private static String momento(Instant t, ZoneId z) {
+        return FECHA.format(t.atZone(z)) + " ▼" + HORA.format(t.atZone(z));
+    }
+
     private void mes(LocalDate hoy) {
         Calc.Fecha actual = Calc.fecha(hoy);
         if (verMes == 0) { verAnio = actual.anio; verMes = Math.max(actual.mes, 1); }
         LocalDate d = Calc.inicioAnio(verAnio);
-        for (int m = 1; m < verMes; m++) d = d.plusDays(Calc.largoMes(m));
+        for (int i = 1; i < verMes; i++) d = d.plusDays(Calc.largoMes(i));
         int largo = Calc.largoMes(verMes);
 
-        texto("\nMes " + verMes + " · año iniciado en " + verAnio, 20, acento);
+        LinearLayout nav = fila();
+        celda(nav, "◀", 18, panel, tinta, () -> mover(-1));
+        celda(nav, verMes + " / " + verAnio, 18, panel, acento, null);
+        celda(nav, "▶", 18, panel, tinta, () -> mover(1));
         if (seccion == ENOC) {
-            texto("Portal " + PORTAL[verMes - 1] + " del sol. Al terminar el mes: luz " + LUZ[verMes - 1]
-                    + " partes, noche " + (18 - LUZ[verMes - 1]) + ".", 15, tinta);
-            texto("Segunda cifra: fecha civil. Dorado: Shabat. Azul: fiesta o principio de mes. Verde: día 31.", 12, tenue);
-        } else {
-            texto("Segunda cifra: fecha civil. Dorado: Shabat. Azul: fiesta.", 12, tenue);
+            texto("⛩" + PORTAL[verMes - 1] + "   ☀" + LUZ[verMes - 1] + "   ☾" + (18 - LUZ[verMes - 1]), 16, tinta);
         }
         LinearLayout fila = fila();
-        for (String n : new String[]{"1º", "2º", "3º", "4º", "5º", "6º", "7º"}) celda(fila, n, 0);
+        for (int i = 1; i <= 7; i++) celda(fila, String.valueOf(i), 11, panel, acento, null);
         fila = fila();
         int col = d.getDayOfWeek().getValue() % 7;   // domingo = primer día
-        for (int i = 0; i < col; i++) celda(fila, "", 0);
+        for (int i = 0; i < col; i++) celda(fila, "\n", 13, panel, tinta, null);
         for (int n = 1; n <= largo; n++, d = d.plusDays(1), col++) {
             if (col == 7) { fila = fila(); col = 0; }
-            int fondo;
-            String marcada = seccion == ENOC ? Calc.fiestaTanaj(Calc.fecha(d)) : Calc.fiesta(Calc.fecha(d));
-            fondo = Calc.esShabat(d) ? Color.rgb(125, 95, 15)
-                    : marcada != null ? Color.rgb(40, 85, 160)
-                    : seccion == ENOC && n == 31 ? Color.rgb(35, 110, 70) : 0;
-            TextView v = celda(fila, n + "\n" + d.getDayOfMonth() + "/" + d.getMonthValue(), fondo);
+            String marca = icono(d);
+            int fondo = marca.startsWith("★") ? Color.argb(220, 125, 95, 15)
+                    : marca.startsWith("▲") ? Color.argb(220, 40, 85, 160) : panel;
+            final String detalle = "Día " + n + " · " + FECHA.format(d.minusDays(1)) + " ▼ → " + FECHA.format(d) + " ▼"
+                    + (Calc.esShabat(d) ? "\nShabat" : "") + nombre(d);
+            TextView v = celda(fila, n + "\n" + marca, 13, fondo, fondo == panel ? tinta : Color.WHITE,
+                    () -> aviso(detalle));
             if (d.equals(hoy)) {
                 GradientDrawable g = new GradientDrawable();
                 g.setColor(fondo);
-                g.setStroke(4, tinta);
+                g.setStroke(dp(2), tinta);
                 v.setBackground(g);
             }
         }
-        while (col++ < 7) celda(fila, "", 0);
-        boton("Mes anterior", () -> mover(-1));
-        boton("Mes siguiente", () -> mover(1));
+        while (col++ < 7) celda(fila, "\n", 13, panel, tinta, null);
+    }
+
+    private String nombre(LocalDate d) {
+        String f = seccion == ENOC ? Calc.fiestaTanaj(Calc.fecha(d)) : Calc.fiesta(Calc.fecha(d));
+        return f == null ? "" : "\n" + f;
     }
 
     private void mover(int paso) {
@@ -274,29 +274,25 @@ public class MainActivity extends Activity {
         pintar();
     }
 
+    private void aviso(String t) { Toast.makeText(this, t, Toast.LENGTH_SHORT).show(); }
+
     private LinearLayout fila() {
         LinearLayout f = new LinearLayout(this);
         raiz.addView(f);
         return f;
     }
 
-    private TextView celda(LinearLayout fila, String t, int fondo) {
+    private TextView celda(LinearLayout fila, String t, int sp, int fondo, int color, Runnable accion) {
         TextView v = new TextView(this);
         v.setText(t);
-        v.setTextSize(12);
-        v.setTextColor(fondo == 0 ? tinta : Color.WHITE);
+        v.setTextSize(sp);
+        v.setTextColor(color);
         v.setGravity(Gravity.CENTER);
-        v.setPadding(0, 8, 0, 8);
+        v.setPadding(0, dp(4), 0, dp(4));
         v.setBackgroundColor(fondo);
-        fila.addView(v, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        if (accion != null) v.setOnClickListener(x -> accion.run());
+        fila.addView(v, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1));
         return v;
-    }
-
-    /** Un día completo: del atardecer anterior al atardecer de esa fecha. */
-    private String rango(LocalDate d, ZoneId z) {
-        double lat = Alarmas.lat(this), lon = Alarmas.lon(this);
-        return "Desde " + HORA.format(Calc.atardecer(d.minusDays(1), lat, lon, z).atZone(z))
-                + "\nhasta " + HORA.format(Calc.atardecer(d, lat, lon, z).atZone(z));
     }
 
     private TextView texto(String t, int sp, int color) {
@@ -304,16 +300,23 @@ public class MainActivity extends Activity {
         v.setText(t);
         v.setTextSize(sp);
         v.setTextColor(color);
-        v.setPadding(0, 6, 0, 6);
-        raiz.addView(v);
+        v.setBackgroundColor(panel);
+        v.setPadding(dp(8), dp(4), dp(8), dp(4));
+        raiz.addView(v, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
         return v;
     }
 
+    private void linea(String t, String detalle) {
+        texto(t, 16, tinta).setOnClickListener(v -> aviso(detalle));
+    }
+
     private EditText campo(String etiqueta, String valor) {
-        texto(etiqueta, 13, tenue);
+        texto(etiqueta, 13, acento);
         EditText e = new EditText(this);
         e.setText(valor);
         e.setTextColor(tinta);
+        e.setBackgroundColor(panel);
         e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED
                 | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         raiz.addView(e);
@@ -330,8 +333,10 @@ public class MainActivity extends Activity {
     private void interruptor(String t, String clave, boolean porDefecto) {
         Switch s = new Switch(this);
         s.setText(t);
+        s.setTextSize(18);
         s.setTextColor(tinta);
-        s.setPadding(0, 16, 0, 16);
+        s.setBackgroundColor(panel);
+        s.setPadding(dp(8), dp(4), dp(8), dp(4));
         s.setChecked(Alarmas.prefs(this).getBoolean(clave, porDefecto));
         s.setOnCheckedChangeListener((v, on) -> {
             Alarmas.prefs(this).edit().putBoolean(clave, on).apply();

@@ -66,21 +66,21 @@ public class RelojSol extends View {
         String estado;
         if (deDia) {
             long n = Duration.between(sale, ahora).getSeconds() / hora + 1;
-            estado = "Hora " + Math.min(n, 12) + " del día · " + HORA.format(ahora.atZone(z));
+            estado = "☀ " + Math.min(n, 12) + " · " + HORA.format(ahora.atZone(z));
         } else {
             // Noche: 12 partes entre el atardecer y el amanecer siguiente
             Instant desde = ahora.isBefore(sale) ? Calc.atardecer(hoy.minusDays(1), lat, lon, z) : pone;
             Instant hasta = ahora.isBefore(sale) ? sale : Calc.amanecer(hoy.plusDays(1), lat, lon, z);
             long n = Duration.between(desde, ahora).getSeconds() * 12 / Duration.between(desde, hasta).getSeconds() + 1;
-            estado = "Hora " + Math.max(1, Math.min(n, 12)) + " de la noche · " + HORA.format(ahora.atZone(z));
+            estado = "☾ " + Math.max(1, Math.min(n, 12)) + " · " + HORA.format(ahora.atZone(z));
             p.setColor(Color.rgb(70, 45, 20));
-            c.drawText(astro[0] > 0 ? "Sombra de la luna (muy tenue)" : "Sin luna: no hay sombra", cx, cy - r * 0.4f, p);
+            c.drawText(astro[0] > 0 ? "☾ ▬" : "☾ ✖", cx, cy - r * 0.4f, p);
         }
         p.setColor(Color.rgb(70, 45, 20));
         c.drawCircle(cx, cy, r * 0.045f, p);
         c.drawText(estado, cx, cy + r * 0.45f, p);
         p.setTextSize(r * 0.075f);
-        c.drawText("Amanece " + HORA.format(sale.atZone(z)), cx, cy + r * 0.58f, p);
-        c.drawText("Atardece " + HORA.format(pone.atZone(z)), cx, cy + r * 0.69f, p);
+        c.drawText("▲ " + HORA.format(sale.atZone(z)), cx, cy + r * 0.58f, p);
+        c.drawText("▼ " + HORA.format(pone.atZone(z)), cx, cy + r * 0.69f, p);
     }
 }
