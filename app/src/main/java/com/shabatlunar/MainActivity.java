@@ -191,10 +191,23 @@ public class MainActivity extends Activity {
         Hebreo.Dia h = caraita ? Hebreo.diaCaraita(hoy, ajuste) : Hebreo.diaJudio(hoy);
         linea((caraita ? "≈ " : "") + h.mes + "·" + h.dia + "   " + h.marca,
                 (h.nombre == null ? "Hoy" : h.nombre) + " · mes " + h.mes + ", día " + h.dia);
-        int[] e = Hebreo.edad(hoy, caraita, ajuste);
-        linea("🌍 " + (caraita ? "≈ " : "") + e[1] + " a · " + e[2] + " m · " + e[3] + " d\n#" + e[0]
-                        + "   Σ " + Hebreo.diasDesdeCreacion(hoy) + " d",
-                "Tiempo desde la creación según la tradición: años, meses y días cumplidos. # año actual, Σ días.");
+        if (caraita) {
+            int sumar = p.getInt("sumaCaraita", 210);
+            int[] e = Hebreo.edadCaraita(hoy, ajuste, sumar);
+            linea("🌍 ≈ " + (e[0] - 1) + " a · " + e[1] + " m · " + e[2] + " d\n#" + e[0] + "   ⟳ 1 Aviv",
+                    "Cuenta caraíta desde la creación: el año cambia el 1 de Aviv y suma " + sumar
+                            + " años a la cuenta rabínica. Cambia la suma con el botón ⚙ de abajo.");
+            boton("Σ +" + sumar, () -> {
+                p.edit().putInt("sumaCaraita", sumar == 210 ? 200 : sumar == 200 ? 0 : 210).apply();
+                aviso("Años que se suman a la cuenta rabínica: 210 / 200 / 0");
+                pintar();
+            });
+        } else {
+            int[] e = Hebreo.edad(hoy, false, 0);
+            linea("🌍 " + e[1] + " a · " + e[2] + " m · " + e[3] + " d\n#" + e[0]
+                            + "   Σ " + Hebreo.diasDesdeCreacion(hoy) + " d   ⟳ 1 Tishrei",
+                    "Cuenta rabínica desde la creación: el año cambia el 1 de Tishrei. # año actual, Σ días.");
+        }
         interruptor(caraita ? "🔔 🌿" : "🔔 ✡", caraita ? "activasCaraita" : "activasJudio", false);
         if (caraita) {
             boton("🌾 Aviv " + (ajuste > 0 ? "+" : "") + ajuste, () -> {

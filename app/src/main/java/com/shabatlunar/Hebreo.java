@@ -198,6 +198,18 @@ public final class Hebreo {
         return f.toEpochDay() + 2440588 - 347998;
     }
 
+    /** Año caraíta: el número cambia el 1 de Aviv. {año, meses cumplidos, días cumplidos}. */
+    public static int[] edadCaraita(LocalDate f, int ajuste, int sumar) {
+        List<LocalDate> l = meses(f.getYear());
+        int i = l.size() - 1;
+        while (l.get(i).isAfter(f)) i--;
+        int anio = f.getYear();
+        int inicio = aviv(l, anio, ajuste);
+        if (i < inicio) { anio--; inicio = aviv(meses(anio), anio, ajuste); l = meses(anio); i = l.size() - 1; while (l.get(i).isAfter(f)) i--; }
+        int am = anio + 3760 + sumar;
+        return new int[]{am, i - inicio, (int) (f.toEpochDay() - l.get(i).toEpochDay())};
+    }
+
     /** Próximos días señalados cuyo atardecer final no ha pasado. */
     public static List<Dia> proximos(Instant ahora, int cuantos, boolean caraita, int ajuste,
                                      double lat, double lon, ZoneId z) {
