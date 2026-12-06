@@ -1,6 +1,9 @@
 package com.shabatlunar;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.graphics.*;
 import android.view.View;
 import java.time.*;
@@ -12,20 +15,33 @@ import java.util.Locale;
  * líneas de horas paralelas y una barra con un aro. Al tocarlo cambia entre tu lugar y Jerusalén.
  */
 public class RelojSol extends View {
-    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("H:mm", Locale.US);
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("H:mm:ss", Locale.US);
     private static final String CLAVE = "relojJerusalen";
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final long DURACION = 20000;   // un día de luz en 20 segundos
+    private long animacion;                       // 0 = tiempo real
     private final Runnable refrescar = new Runnable() {
-        @Override public void run() { invalidate(); postDelayed(this, 20000); }
+        @Override public void run() { invalidate(); postDelayed(this, 1000); }
     };
 
-    public RelojSol(Context c) {
-        super(c);
-        setOnClickListener(v -> {
-            Alarmas.prefs(c).edit().putBoolean(CLAVE, !Alarmas.prefs(c).getBoolean(CLAVE, false)).apply();
+    public RelojSol(Context c) { super(c); }
+
+    /** Franja inferior: cambia el lugar. El resto: ▶ día acelerado / ■ volver a la hora real. */
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        if (e.getAction() == MotionEvent.ACTION_UP) {
+            if (e.getY() > getHeight() * 0.95f) {
+                SharedPreferences p = Alarmas.prefs(getContext());
+                p.edit().putBoolean(CLAVE, !p.getBoolean(CLAVE, false)).apply();
+            } else {
+                animacion = animacion == 0 ? SystemClock.uptimeMillis() : 0;
+            }
+            performClick();
             invalidate();
-        });
+        }
+        return true;
     }
+
+    @Override public boolean performClick() { return super.performClick(); }
 
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); post(refrescar); }
     @Override protected void onDetachedFromWindow() { removeCallbacks(refrescar); super.onDetachedFromWindow(); }
@@ -36,6 +52,13 @@ public class RelojSol extends View {
         double lon = jerusalen ? 35.2253 : Alarmas.lon(getContext());
         ZoneId z = jerusalen ? ZoneId.of("Asia/Jerusalem") : ZoneId.systemDefault();
         Instant ahora = Instant.now();
+        if (animacion != 0) {   // recorre de la salida a la puesta del sol, una y otra vez
+            LocalDate d = ahora.atZone(z).toLocalDate();
+            Instant a = Calc.amanecer(d, lat, lon, z);
+            long largo = Duration.between(a, Calc.atardecer(d, lat, lon, z)).getSeconds();
+            long paso = (SystemClock.uptimeMillis() - animacion) % DURACION;
+            ahora = a.plusSeconds(largo * paso / DURACION);
+        }
 
         float w = getWidth(), alto = getHeight(), cx = w / 2, cy = alto * 0.45f;
         float r = w * 0.47f, ry = r * 0.82f, h = r * 0.24f;
@@ -148,6 +171,8 @@ public class RelojSol extends View {
         p.setShadowLayer(r * 0.02f, 0, 0, Color.BLACK);
         c.drawText(lectura, cx, alto * 0.93f, p);
         c.drawText(jerusalen ? "ירושלים ⇄ 📍" : "📍 ⇄ ירושלים", cx, alto * 0.995f, p);
+        c.drawText(animacion == 0 ? "▶" : "■", w * 0.06f, alto * 0.06f, p);
         p.clearShadowLayer();
+        if (animacion != 0) postInvalidateOnAnimation();
     }
 }
