@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static boolean inicioMostrado;
     private String clipActual = "";
     private int cuadroMs;
 
@@ -149,6 +150,7 @@ public class MainActivity extends Activity {
         });
         setContentView(marco);
         actualizarVideo();
+        if (!inicioMostrado) { inicioMostrado = true; inicio(marco); }
     }
 
     @Override protected void onPause() {
@@ -225,21 +227,37 @@ public class MainActivity extends Activity {
         } else {
             ajustes();
         }
-        sello();
     }
 
-    /** Sello del creador al pie de cada pantalla. */
-    private void sello() {
+    /** Pantalla de inicio: el sello aparece, se mantiene y a los 5 s se desvanece hacia el calendario. */
+    private void inicio(FrameLayout marco) {
+        final LinearLayout capa = new LinearLayout(this);
+        capa.setOrientation(LinearLayout.VERTICAL);
+        capa.setGravity(Gravity.CENTER);
+        capa.setBackgroundColor(Color.rgb(8, 12, 32));
+        capa.setClickable(true);
         ImageView img = new ImageView(this);
         img.setImageResource(R.drawable.sello_benshalyahu);
-        img.setAdjustViewBounds(true);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(84), dp(84));
-        lp.gravity = Gravity.CENTER_HORIZONTAL;
-        lp.topMargin = dp(18);
-        raiz.addView(img, lp);
-        TextView t = texto("BENSHALYAHU · El hebreo de Venezuela", 13, tinta);
+        capa.addView(img, new LinearLayout.LayoutParams(dp(230), dp(230)));
+        TextView t = new TextView(this);
+        t.setText("Calendario múltiple");
+        t.setTextColor(Color.rgb(244, 208, 111));
+        t.setTextSize(24);
         t.setGravity(Gravity.CENTER);
-        t.setShadowLayer(4, 0, 0, deDia ? Color.WHITE : Color.BLACK);
+        t.setPadding(0, dp(28), 0, 0);
+        capa.addView(t);
+        TextView f = new TextView(this);
+        f.setText("BENSHALYAHU · El hebreo de Venezuela");
+        f.setTextColor(Color.WHITE);
+        f.setTextSize(13);
+        f.setGravity(Gravity.CENTER);
+        f.setPadding(0, dp(8), 0, 0);
+        capa.addView(f);
+        marco.addView(capa, new FrameLayout.LayoutParams(-1, -1));
+        capa.setAlpha(0f);
+        capa.animate().alpha(1f).setDuration(900).withEndAction(() ->
+                capa.postDelayed(() -> capa.animate().alpha(0f).setDuration(900)
+                        .withEndAction(() -> marco.removeView(capa)).start(), 3200)).start();
     }
 
     private void hebreo(boolean caraita, LocalDate hoy) {
