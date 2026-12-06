@@ -210,6 +210,25 @@ public final class Hebreo {
         return new int[]{am, i - inicio, (int) (f.toEpochDay() - l.get(i).toEpochDay())};
     }
 
+    private static final String[] HEB = {"", "ניסן", "אייר", "סיוון", "תמוז", "אב", "אלול",
+            "תשרי", "חשוון", "כסלו", "טבת", "שבט", "אדר", "אדר ב׳"};
+    private static final String[] ESP = {"", "Nisán", "Iyar", "Siván", "Tamuz", "Av", "Elul",
+            "Tishrei", "Jeshván", "Kislev", "Tevet", "Shevat", "Adar", "Adar II"};
+
+    public static boolean esBisiesto(int a) {
+        return roshHashana(a + 1).toEpochDay() - roshHashana(a).toEpochDay() > 360;
+    }
+
+    /** Nombre del mes en hebreo y español; el primer mes caraíta se llama también Aviv. */
+    public static String nombreMes(int m, LocalDate f, boolean caraita) {
+        boolean bis = esBisiesto(judio(f)[2]);
+        String h = HEB[m], e = ESP[m];
+        if (m == 12 && bis) { h = "אדר א׳"; e = "Adar I"; }
+        if (m == 1 && caraita) { h = "אביב"; e = "Aviv (Nisán)"; }
+        if (m == 13 && !bis && !caraita) { h = HEB[12]; e = ESP[12]; }
+        return h + " " + e;
+    }
+
     /** Próximos días señalados cuyo atardecer final no ha pasado. */
     public static List<Dia> proximos(Instant ahora, int cuantos, boolean caraita, int ajuste,
                                      double lat, double lon, ZoneId z) {

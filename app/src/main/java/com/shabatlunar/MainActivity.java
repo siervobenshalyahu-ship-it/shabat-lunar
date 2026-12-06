@@ -189,7 +189,7 @@ public class MainActivity extends Activity {
         SharedPreferences p = Alarmas.prefs(this);
         int ajuste = p.getInt("aviv", 0);
         Hebreo.Dia h = caraita ? Hebreo.diaCaraita(hoy, ajuste) : Hebreo.diaJudio(hoy);
-        linea((caraita ? "≈ " : "") + h.mes + "·" + h.dia + "   " + h.marca,
+        linea((caraita ? "≈ " : "") + h.dia + "  " + Hebreo.nombreMes(h.mes, hoy, caraita) + "   " + h.marca,
                 (h.nombre == null ? "Hoy" : h.nombre) + " · mes " + h.mes + ", día " + h.dia);
         if (caraita) {
             int sumar = p.getInt("sumaCaraita", 210);
@@ -221,7 +221,8 @@ public class MainActivity extends Activity {
         for (Hebreo.Dia d : Alarmas.listaHebrea(this, caraita)) {
             if (n++ == 10) break;
             Instant inicio = Calc.atardecer(d.civil.minusDays(1), Alarmas.lat(this), Alarmas.lon(this), z);
-            linea((caraita ? "≈ " : "") + d.marca + "  " + d.mes + "·" + d.dia + "   " + momento(inicio, z), d.nombre);
+            linea((caraita ? "≈ " : "") + d.marca + "  " + d.dia + " " + Hebreo.nombreMes(d.mes, d.civil, caraita)
+                    + "\n" + momento(inicio, z), d.nombre);
         }
     }
 
