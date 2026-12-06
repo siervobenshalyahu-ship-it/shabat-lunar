@@ -34,6 +34,19 @@ public final class Astro {
         return new double[]{h[0] - 0.95 * cos(h[0]), h[1], (1 - cos(elong) * cos(b)) / 2, elong < 180 ? 1 : 0};
     }
 
+    /** {ángulo horario (mañana negativo), declinación} a partir de altura y rumbo, en grados. */
+    public static double[] horario(double alt, double az, double lat) {
+        double dec = Math.asin(sin(lat) * sin(alt) + cos(lat) * cos(alt) * cos(az));
+        double H = Math.atan2(-sin(az) * cos(alt), cos(lat) * sin(alt) - sin(lat) * cos(alt) * cos(az));
+        return new double[]{Math.toDegrees(H), Math.toDegrees(dec)};
+    }
+
+    /** Sombra del aro en un reloj polar: {este, sur} sobre el plato, con la barra a altura h. */
+    public static double[] sombraPolar(double H, double dec, double h) {
+        return new double[]{h * Math.tan(Math.toRadians(H)),
+                h * Math.tan(Math.toRadians(dec)) / cos(H)};
+    }
+
     public static String fase(double k, boolean crece) {
         if (k < 0.02) return "Luna nueva";
         if (k > 0.98) return "Luna llena";

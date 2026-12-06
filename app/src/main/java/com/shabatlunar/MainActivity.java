@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
     private static final int[] ORDEN = {LUNISOLAR, ENOC, JUBILEOS, JUDIO, CARAITA, RELOJ, AJUSTES};
     private static final String[] ICONOS = {"☾", "☀", "✦", "◷", "⚙", "✡", "🌿"};
     private static final String[] NOMBRES = {"Calendario lunisolar", "Calendario de Enoc",
-            "Jubileos y Qumrán", "Reloj de sol y de luna", "Ajustes",
+            "Jubileos y Qumrán", "Reloj solar de Jerusalén", "Ajustes",
             "Calendario judío actual", "Calendario caraíta (estimado)"};
     private static final int[] PORTAL = {4, 5, 6, 6, 5, 4, 3, 2, 1, 1, 2, 3};
     private static final int[] LUZ = {10, 11, 12, 11, 10, 9, 8, 7, 6, 7, 8, 9};
@@ -179,7 +179,7 @@ public class MainActivity extends Activity {
         } else if (seccion == RELOJ) {
             int lado = getResources().getDisplayMetrics().widthPixels - 2 * m;
             raiz.addView(new RelojSol(this), new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, lado));
+                    LinearLayout.LayoutParams.MATCH_PARENT, (int) (lado * 1.15f)));
         } else {
             ajustes();
         }

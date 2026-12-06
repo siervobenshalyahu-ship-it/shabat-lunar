@@ -7,80 +7,147 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-/** Vara vista desde arriba (norte arriba): sombra del sol de día y de la luna de noche. */
+/**
+ * Reloj solar polar al estilo del de Jerusalén: plato de piedra inclinado según la latitud,
+ * líneas de horas paralelas y una barra con un aro. Al tocarlo cambia entre tu lugar y Jerusalén.
+ */
 public class RelojSol extends View {
-    private static final DateTimeFormatter HORA =
-            DateTimeFormatter.ofPattern("h:mm a", new Locale("es", "VE"));
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("H:mm", Locale.US);
+    private static final String CLAVE = "relojJerusalen";
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Runnable refrescar = new Runnable() {
-        @Override public void run() { invalidate(); postDelayed(this, 30000); }
+        @Override public void run() { invalidate(); postDelayed(this, 20000); }
     };
 
-    public RelojSol(Context c) { super(c); }
+    public RelojSol(Context c) {
+        super(c);
+        setOnClickListener(v -> {
+            Alarmas.prefs(c).edit().putBoolean(CLAVE, !Alarmas.prefs(c).getBoolean(CLAVE, false)).apply();
+            invalidate();
+        });
+    }
 
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); post(refrescar); }
     @Override protected void onDetachedFromWindow() { removeCallbacks(refrescar); super.onDetachedFromWindow(); }
 
     @Override protected void onDraw(Canvas c) {
-        double lat = Alarmas.lat(getContext()), lon = Alarmas.lon(getContext());
-        ZoneId z = ZoneId.systemDefault();
+        boolean jerusalen = Alarmas.prefs(getContext()).getBoolean(CLAVE, false);
+        double lat = jerusalen ? 31.7767 : Alarmas.lat(getContext());
+        double lon = jerusalen ? 35.2253 : Alarmas.lon(getContext());
+        ZoneId z = jerusalen ? ZoneId.of("Asia/Jerusalem") : ZoneId.systemDefault();
         Instant ahora = Instant.now();
+
+        float w = getWidth(), alto = getHeight(), cx = w / 2, cy = alto * 0.45f;
+        float r = w * 0.47f, ry = r * 0.82f, h = r * 0.24f;
+
+        // Pedestal y canto del plato
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(Color.rgb(176, 160, 132));
+        c.drawRect(cx - r * 0.5f, cy + ry * 0.55f, cx + r * 0.5f, alto * 0.96f, p);
+        p.setColor(Color.rgb(150, 122, 86));
+        c.drawOval(cx - r, cy - ry + r * 0.13f, cx + r, cy + ry + r * 0.13f, p);
+        RectF plato = new RectF(cx - r, cy - ry, cx + r, cy + ry);
+        p.setShader(new LinearGradient(cx - r, cy - ry, cx + r, cy + ry,
+                Color.rgb(240, 220, 182), Color.rgb(205, 178, 134), Shader.TileMode.CLAMP));
+        c.drawOval(plato, p);
+        p.setShader(null);
+
+        // Inscripción en el canto: Eclesiastés 1:4
+        Path arco = new Path();
+        arco.addArc(cx - r, cy - ry + r * 0.09f, cx + r, cy + ry + r * 0.09f, 160, -140);
+        p.setColor(Color.rgb(45, 30, 14));
+        p.setTextSize(r * 0.065f);
+        p.setTextAlign(Paint.Align.CENTER);
+        c.drawTextOnPath("דור הלך ודור בא והארץ לעולם עמדת", arco, 0, 0, p);
+
+        c.save();
+        Path recorte = new Path();
+        recorte.addOval(plato, Path.Direction.CW);
+        c.clipPath(recorte);
+
+        // Líneas de las horas solares (7 a 17) y medias horas punteadas
+        for (int media = -10; media <= 10; media++) {
+            float x = cx + (float) Astro.sombraPolar(media * 7.5, 0, h)[0];
+            p.setColor(Color.rgb(105, 86, 62));
+            if (media % 2 == 0) {
+                p.setStrokeWidth(r * 0.012f);
+                c.drawLine(x, cy - ry * 0.52f, x, cy + ry * 0.52f, p);
+            } else {
+                for (int i = -4; i <= 4; i++) c.drawCircle(x, cy + i * ry * 0.115f, r * 0.008f, p);
+            }
+        }
+        // Recorrido del aro en los solsticios y equinoccios
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(r * 0.005f);
+        p.setColor(Color.argb(130, 105, 86, 62));
+        for (double dec : new double[]{-23.44, 0, 23.44}) {
+            Path curva = new Path();
+            for (int a = -75; a <= 75; a += 5) {
+                double[] s = Astro.sombraPolar(a, dec, h);
+                float x = cx + (float) s[0], y = cy + (float) s[1];
+                if (a == -75) curva.moveTo(x, y); else curva.lineTo(x, y);
+            }
+            c.drawPath(curva, p);
+        }
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(Color.rgb(45, 30, 14));
+        p.setTextSize(r * 0.07f);
+        for (int hora = 7; hora <= 17; hora++) {
+            float x = cx + (float) Astro.sombraPolar((hora - 12) * 15, 0, h)[0];
+            int n = hora > 12 ? hora - 12 : hora;
+            c.drawText(String.valueOf(n), x, cy - ry * (hora % 2 == 0 ? 0.56f : 0.64f), p);
+        }
+
+        // Sombra: del sol de día y de la luna de noche
+        double[] sol = Calc.sol(ahora, lat, lon);
+        boolean deDia = sol[0] > 0;
+        double[] astro = deDia ? sol : Astro.luna(ahora, lat, lon);
+        double[] hd = Astro.horario(astro[0], astro[1], lat);
+        boolean hay = astro[0] > 0 && Math.abs(hd[0]) < 85;
+        if (hay) {
+            double[] s = Astro.sombraPolar(hd[0], hd[1], h);
+            float x = cx + (float) s[0], y = cy + (float) s[1];
+            p.setColor(Color.argb(deDia ? 170 : 85, 40, 28, 14));
+            p.setStrokeWidth(r * 0.035f);
+            c.drawLine(x, cy - ry, x, cy + ry, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(r * 0.03f);
+            c.drawCircle(x, y, r * 0.09f, p);
+            p.setStyle(Paint.Style.FILL);
+        }
+        c.restore();
+
+        // Barra de bronce con aro, elevada sobre el plato
+        float arriba = h * 0.55f;
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(Color.rgb(56, 112, 92));
+        p.setStrokeWidth(r * 0.035f);
+        c.drawLine(cx, cy - ry * 0.96f, cx, cy - ry * 0.96f - arriba, p);
+        c.drawLine(cx, cy + ry * 0.96f, cx, cy + ry * 0.96f - arriba, p);
+        c.drawLine(cx, cy - ry * 0.96f - arriba, cx, cy - arriba - r * 0.09f, p);
+        c.drawLine(cx, cy - arriba + r * 0.09f, cx, cy + ry * 0.96f - arriba, p);
+        p.setStyle(Paint.Style.STROKE);
+        c.drawCircle(cx, cy - arriba, r * 0.09f, p);
+        p.setStyle(Paint.Style.FILL);
+
+        // Lectura
         LocalDate hoy = ahora.atZone(z).toLocalDate();
         Instant sale = Calc.amanecer(hoy, lat, lon, z), pone = Calc.atardecer(hoy, lat, lon, z);
-        long hora = Duration.between(sale, pone).getSeconds() / 12;
-
-        float w = getWidth(), cx = w / 2, cy = getHeight() / 2f, r = Math.min(cx, cy) * 0.82f;
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(Color.rgb(222, 196, 148));
-        c.drawCircle(cx, cy, r, p);
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setTextSize(r * 0.09f);
+        boolean luz = !ahora.isBefore(sale) && ahora.isBefore(pone);
+        Instant desde = luz ? sale : ahora.isBefore(sale) ? Calc.atardecer(hoy.minusDays(1), lat, lon, z) : pone;
+        Instant hasta = luz ? pone : ahora.isBefore(sale) ? sale : Calc.amanecer(hoy.plusDays(1), lat, lon, z);
+        long parte = Duration.between(desde, ahora).getSeconds() * 12
+                / Duration.between(desde, hasta).getSeconds() + 1;
+        int solar = ((int) Math.round(720 + hd[0] * 4)) % 1440;
+        String lectura = (luz ? "☀ " : "☾ ") + Math.max(1, Math.min(parte, 12)) + "/12   ◷ "
+                + HORA.format(ahora.atZone(z));
+        if (deDia && hay) lectura += String.format(Locale.US, "   ▮ %d:%02d", solar / 60, solar % 60);
+        if (!hay) lectura += "   ✖";
+        p.setTextSize(r * 0.085f);
         p.setColor(Color.WHITE);
-        c.drawText("N", cx, cy - r * 1.06f, p);
-        c.drawText("S", cx, cy + r * 1.14f, p);
-        c.drawText("E", cx + r * 1.1f, cy + r * 0.03f, p);
-        c.drawText("O", cx - r * 1.1f, cy + r * 0.03f, p);
-
-        // Marcas: hacia dónde apunta la sombra al empezar cada hora
-        for (int h = 1; h <= 11; h++) {
-            double[] s = Calc.sol(sale.plusSeconds(h * hora), lat, lon);
-            double a = Math.toRadians(s[1] + 180);
-            p.setColor(Color.rgb(90, 66, 40));
-            c.drawText(String.valueOf(h), cx + (float) Math.sin(a) * r * 0.88f,
-                    cy - (float) Math.cos(a) * r * 0.88f + r * 0.03f, p);
-        }
-
-        double[] s = Calc.sol(ahora, lat, lon);
-        boolean deDia = ahora.isAfter(sale) && ahora.isBefore(pone);
-        // De noche la sombra la da la luna, cuando está sobre el horizonte
-        double[] astro = deDia ? s : Astro.luna(ahora, lat, lon);
-        if (astro[0] > 0) {
-            double a = Math.toRadians(astro[1] + 180);
-            // vara de altura r/4; la sombra se recorta al borde del reloj
-            float largo = (float) Math.min(r * 0.25 / Math.tan(Math.toRadians(Math.max(astro[0], 0.5))), r * 0.76);
-            p.setColor(Color.argb(deDia ? 190 : 110, 40, 30, 20));
-            p.setStrokeWidth(r * 0.045f);
-            p.setStrokeCap(Paint.Cap.ROUND);
-            c.drawLine(cx, cy, cx + (float) Math.sin(a) * largo, cy - (float) Math.cos(a) * largo, p);
-        }
-        String estado;
-        if (deDia) {
-            long n = Duration.between(sale, ahora).getSeconds() / hora + 1;
-            estado = "☀ " + Math.min(n, 12) + " · " + HORA.format(ahora.atZone(z));
-        } else {
-            // Noche: 12 partes entre el atardecer y el amanecer siguiente
-            Instant desde = ahora.isBefore(sale) ? Calc.atardecer(hoy.minusDays(1), lat, lon, z) : pone;
-            Instant hasta = ahora.isBefore(sale) ? sale : Calc.amanecer(hoy.plusDays(1), lat, lon, z);
-            long n = Duration.between(desde, ahora).getSeconds() * 12 / Duration.between(desde, hasta).getSeconds() + 1;
-            estado = "☾ " + Math.max(1, Math.min(n, 12)) + " · " + HORA.format(ahora.atZone(z));
-            p.setColor(Color.rgb(70, 45, 20));
-            c.drawText(astro[0] > 0 ? "☾ ▬" : "☾ ✖", cx, cy - r * 0.4f, p);
-        }
-        p.setColor(Color.rgb(70, 45, 20));
-        c.drawCircle(cx, cy, r * 0.045f, p);
-        c.drawText(estado, cx, cy + r * 0.45f, p);
-        p.setTextSize(r * 0.075f);
-        c.drawText("▲ " + HORA.format(sale.atZone(z)), cx, cy + r * 0.58f, p);
-        c.drawText("▼ " + HORA.format(pone.atZone(z)), cx, cy + r * 0.69f, p);
+        p.setShadowLayer(r * 0.02f, 0, 0, Color.BLACK);
+        c.drawText(lectura, cx, alto * 0.93f, p);
+        c.drawText(jerusalen ? "ירושלים ⇄ 📍" : "📍 ⇄ ירושלים", cx, alto * 0.995f, p);
+        p.clearShadowLayer();
     }
 }
