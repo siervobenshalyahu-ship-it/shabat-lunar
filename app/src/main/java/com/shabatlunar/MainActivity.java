@@ -225,6 +225,21 @@ public class MainActivity extends Activity {
         } else {
             ajustes();
         }
+        sello();
+    }
+
+    /** Sello del creador al pie de cada pantalla. */
+    private void sello() {
+        ImageView img = new ImageView(this);
+        img.setImageResource(R.drawable.sello_benshalyahu);
+        img.setAdjustViewBounds(true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(84), dp(84));
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = dp(18);
+        raiz.addView(img, lp);
+        TextView t = texto("BENSHALYAHU · El hebreo de Venezuela", 13, tinta);
+        t.setGravity(Gravity.CENTER);
+        t.setShadowLayer(4, 0, 0, deDia ? Color.WHITE : Color.BLACK);
     }
 
     private void hebreo(boolean caraita, LocalDate hoy) {
