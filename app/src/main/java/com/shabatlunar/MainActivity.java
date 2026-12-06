@@ -239,12 +239,17 @@ public class MainActivity extends Activity {
         ImageView img = new ImageView(this);
         img.setImageResource(R.drawable.sello_benshalyahu);
         capa.addView(img, new LinearLayout.LayoutParams(dp(230), dp(230)));
+        ImageView esp = new ImageView(this);
+        esp.setImageResource(R.drawable.ic_espiral);
+        LinearLayout.LayoutParams le = new LinearLayout.LayoutParams(dp(96), dp(96));
+        le.topMargin = dp(22);
+        capa.addView(esp, le);
         TextView t = new TextView(this);
         t.setText("Calendario múltiple");
         t.setTextColor(Color.rgb(244, 208, 111));
         t.setTextSize(24);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(0, dp(28), 0, 0);
+        t.setPadding(0, dp(14), 0, 0);
         capa.addView(t);
         TextView f = new TextView(this);
         f.setText("BENSHALYAHU · El hebreo de Venezuela");
