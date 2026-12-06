@@ -165,6 +165,39 @@ public final class Hebreo {
         return armar(f, m, d, n, n == null ? "" : marca);
     }
 
+    /**
+     * Cuenta desde la creación según la tradición: {año AM, años cumplidos, meses, días}.
+     * El número de año cambia el día 1 del mes séptimo en ambos calendarios.
+     */
+    public static int[] edad(LocalDate hoy, boolean caraita, int ajuste) {
+        int meses = 0, dias = -1;
+        for (LocalDate f = hoy; ; f = f.minusDays(1)) {
+            int m, d;
+            if (caraita) {
+                Dia x = diaCaraita(f, ajuste);
+                m = x.mes;
+                d = x.dia;
+            } else {
+                int[] x = judio(f);
+                m = x[0];
+                d = x[1];
+            }
+            if (d != 1) continue;
+            // el primer día 1 hallado marca los días corridos del mes actual
+            if (dias < 0) dias = (int) (hoy.toEpochDay() - f.toEpochDay());
+            if (m == 7) {
+                int am = f.getYear() + 3761;
+                return new int[]{am, am - 1, meses, dias};
+            }
+            meses++;
+        }
+    }
+
+    /** Días transcurridos desde la época judía (1 de Tishrei del año 1). */
+    public static long diasDesdeCreacion(LocalDate f) {
+        return f.toEpochDay() + 2440588 - 347998;
+    }
+
     /** Próximos días señalados cuyo atardecer final no ha pasado. */
     public static List<Dia> proximos(Instant ahora, int cuantos, boolean caraita, int ajuste,
                                      double lat, double lon, ZoneId z) {

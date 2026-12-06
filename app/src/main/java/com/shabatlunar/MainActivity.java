@@ -191,6 +191,10 @@ public class MainActivity extends Activity {
         Hebreo.Dia h = caraita ? Hebreo.diaCaraita(hoy, ajuste) : Hebreo.diaJudio(hoy);
         linea((caraita ? "≈ " : "") + h.mes + "·" + h.dia + "   " + h.marca,
                 (h.nombre == null ? "Hoy" : h.nombre) + " · mes " + h.mes + ", día " + h.dia);
+        int[] e = Hebreo.edad(hoy, caraita, ajuste);
+        linea("🌍 " + (caraita ? "≈ " : "") + e[1] + " a · " + e[2] + " m · " + e[3] + " d\n#" + e[0]
+                        + "   Σ " + Hebreo.diasDesdeCreacion(hoy) + " d",
+                "Tiempo desde la creación según la tradición: años, meses y días cumplidos. # año actual, Σ días.");
         interruptor(caraita ? "🔔 🌿" : "🔔 ✡", caraita ? "activasCaraita" : "activasJudio", false);
         if (caraita) {
             boton("🌾 Aviv " + (ajuste > 0 ? "+" : "") + ajuste, () -> {
@@ -228,7 +232,7 @@ public class MainActivity extends Activity {
             }
         });
         boton("🔔 ▶", () -> AlarmaReceiver.avisar(this, "Así sonará tu alarma."));
-        texto("☾ lunisolar · ☀ Enoc · ✦ Jubileos\n✡ judío · 🌿 caraíta (≈ estimado)\n★ Shabat · ▲ fiesta · ● mes nuevo · ▽ ayuno\n▼ atardecer · ○ luna llena\n"
+        texto("☾ lunisolar · ☀ Enoc · ✦ Jubileos\n✡ judío · 🌿 caraíta (≈ estimado)\n★ Shabat · ▲ fiesta · ● mes nuevo · ▽ ayuno\n🌍 desde la creación (cuenta tradicional)\n▼ atardecer · ○ luna llena\n"
                 + "↻7 repetir semanal · ☼↓ brillo\nVideos: Dola AI", 15, tinta);
     }
 
