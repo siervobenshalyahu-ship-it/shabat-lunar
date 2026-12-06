@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
         @Override public void run() {
             if (haySol() != deDia) { recreate(); return; }
             brillo();
+            actualizarVideo();
             raiz.postDelayed(this, 60000);
         }
     };
@@ -77,36 +78,77 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Fondo: cielo del color del video y, abajo, el video completo sin recortar. */
+    private String clipActual = "";
+    private int cuadroMs;
+
+    /** Posición del día real: clip (48 por día y 48 por noche, de 15 min) y cuadro (1 por minuto). */
+    private void actualizarVideo() {
+        ZoneId z = ZoneId.systemDefault();
+        double lat = Alarmas.lat(this), lon = Alarmas.lon(this);
+        Instant ahora = Instant.now();
+        LocalDate hoy = LocalDate.now(z);
+        Instant sale = Calc.amanecer(hoy, lat, lon, z), pone = Calc.atardecer(hoy, lat, lon, z);
+        boolean dia = !ahora.isBefore(sale) && ahora.isBefore(pone);
+        Instant ini, fin;
+        if (dia) { ini = sale; fin = pone; }
+        else if (!ahora.isBefore(pone)) { ini = pone; fin = Calc.amanecer(hoy.plusDays(1), lat, lon, z); }
+        else { ini = Calc.atardecer(hoy.minusDays(1), lat, lon, z); fin = sale; }
+        double total = Math.max(1, fin.getEpochSecond() - ini.getEpochSecond());
+        double fr = Math.max(0, Math.min(0.9999, (ahora.getEpochSecond() - ini.getEpochSecond()) / total));
+        int clip = (int) (fr * 48);
+        int cuadro = Math.min(14, (int) ((fr * 48 - clip) * 15));
+        String nombre = String.format(Locale.US, "%s%02d", dia ? "d" : "n", clip);
+        cuadroMs = cuadro * 60000;
+        if (!nombre.equals(clipActual)) {
+            clipActual = nombre;
+            int id = getResources().getIdentifier(nombre, "raw", getPackageName());
+            if (id != 0) video.setVideoURI(Uri.parse("android.resource://" + getPackageName() + "/" + id));
+        } else {
+            video.seekTo(cuadroMs);
+        }
+    }
+
+    /** Fondo a pantalla completa: el video avanza con la hora real, sin repetirse. */
     private void armar() {
         int cielo = deDia ? Color.rgb(95, 115, 135) : Color.rgb(24, 30, 52);
-        getWindow().setStatusBarColor(cielo);
-        getWindow().setNavigationBarColor(Color.BLACK);
-        FrameLayout marco = new FrameLayout(this);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        final FrameLayout marco = new FrameLayout(this);
         marco.setBackgroundColor(cielo);
-        marco.setFitsSystemWindows(true);
+        marco.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
 
         video = new VideoView(this);
         if (Build.VERSION.SDK_INT >= 26) video.setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE);
         video.setFocusable(false);
-        video.setVideoURI(Uri.parse("android.resource://" + getPackageName() + "/"
-                + (deDia ? R.raw.portada_dia : R.raw.portada_noche)));
         video.setOnPreparedListener(mp -> {
             mp.setVolume(0, 0);
-            mp.setLooping(true);
-            video.start();
+            mp.setLooping(false);
+            int vw = mp.getVideoWidth(), vh = mp.getVideoHeight();
+            if (vw > 0 && vh > 0 && marco.getWidth() > 0) {
+                float esc = Math.max(marco.getWidth() / (float) vw, marco.getHeight() / (float) vh);
+                video.setLayoutParams(new FrameLayout.LayoutParams(Math.round(vw * esc),
+                        Math.round(vh * esc), Gravity.CENTER));
+            }
+            video.seekTo(cuadroMs);
         });
         video.setOnErrorListener((mp, que, extra) -> { video.setVisibility(View.GONE); return true; });
         marco.addView(video, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+                FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
 
-        ScrollView scroll = new ScrollView(this);
+        final ScrollView scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
         raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
         raiz.setPadding(m, m, m, m);
         scroll.addView(raiz);
         marco.addView(scroll);
+        marco.setOnApplyWindowInsetsListener((v, ins) -> {
+            scroll.setPadding(0, ins.getSystemWindowInsetTop(), 0, ins.getSystemWindowInsetBottom());
+            return ins;
+        });
         setContentView(marco);
+        actualizarVideo();
     }
 
     @Override protected void onPause() {
@@ -117,7 +159,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (haySol() != deDia) { recreate(); return; }
-        video.start();
+        actualizarVideo();
         pintar();
         raiz.removeCallbacks(luzDelSol);
         raiz.postDelayed(luzDelSol, 60000);
@@ -247,7 +289,7 @@ public class MainActivity extends Activity {
         });
         boton("🔔 ▶", () -> AlarmaReceiver.avisar(this, "Así sonará tu alarma."));
         texto("☾ lunisolar · ☀ Enoc · ✦ Jubileos\n✡ judío · 🌿 caraíta (≈ estimado)\n★ Shabat · ▲ fiesta · ● mes nuevo · ▽ ayuno\n🌍 desde la creación (cuenta tradicional)\n▼ atardecer · ○ luna llena\n"
-                + "↻7 repetir semanal · ☼↓ brillo\nVideos: Dola AI", 15, tinta);
+                + "↻7 repetir semanal · ☼↓ brillo", 15, tinta);
     }
 
     /** ★ Shabat, ▲ fiesta, ● principio de mes. */

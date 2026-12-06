@@ -8,7 +8,7 @@ Tres secciones:
 El año de 364 días empieza el miércoles más cercano al 20 de marzo (criterio práctico).
 Incluye el calendario judío actual (fuera de Israel) y uno caraíta estimado, con la cuenta tradicional desde la creación.
 Reloj solar polar al estilo del de Jerusalén (sol de día, luna de noche).
-Interfaz compacta sobre un video de día y otro de noche (aportados por el autor, Dola AI).
+Fondo a pantalla completa: 96 clips del autor (48 de día y 48 de noche, un cuadro por minuto) que avanzan con la hora real entre salida y puesta del sol.
 Reloj de sol y de luna, modo claro u oscuro y brillo según el sol.
 
 1. Abre la sección **Releases** del repositorio.
