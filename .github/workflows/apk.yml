@@ -1,20 +1,57 @@
 name: Crear APK
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      CHAMOS_RELEASE_TOKEN: ${{ secrets.CHAMOS_RELEASE_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
-      - run: gradle assembleDebug
-      - name: Publicar el APK en Releases
+      - name: Firma oficial de Chamos (la misma de todas las apps)
+        env:
+          CHAMOS_KEYSTORE_B64: ${{ secrets.CHAMOS_KEYSTORE_B64 }}
+          CHAMOS_KEY_ALIAS: ${{ secrets.CHAMOS_KEY_ALIAS }}
+          CHAMOS_KEY_PASSWORD: ${{ secrets.CHAMOS_KEY_PASSWORD }}
+          CHAMOS_STORE_PASSWORD: ${{ secrets.CHAMOS_STORE_PASSWORD }}
+        run: |
+          if [ -z "$CHAMOS_KEYSTORE_B64" ] || [ -z "$CHAMOS_KEY_ALIAS" ] || [ -z "$CHAMOS_KEY_PASSWORD" ] || [ -z "$CHAMOS_STORE_PASSWORD" ]; then
+            echo "::error::Faltan los secretos CHAMOS_KEYSTORE_B64, CHAMOS_KEY_ALIAS, CHAMOS_KEY_PASSWORD y CHAMOS_STORE_PASSWORD en este repositorio (son los mismos de la app Chamos)."
+            exit 1
+          fi
+          printf '%s' "$CHAMOS_KEYSTORE_B64" | base64 -d > chamos.keystore
+      - name: Compilar
+        env:
+          CHAMOS_KEY_ALIAS: ${{ secrets.CHAMOS_KEY_ALIAS }}
+          CHAMOS_KEY_PASSWORD: ${{ secrets.CHAMOS_KEY_PASSWORD }}
+          CHAMOS_STORE_PASSWORD: ${{ secrets.CHAMOS_STORE_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+      - name: Huella de la firma (debe empezar por 67:B0 como la de Chamos)
+        run: |
+          APKS=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          cp app/build/outputs/apk/release/app-release.apk Calendarios.apk
+          "$APKS" verify --print-certs Calendarios.apk | grep -i "SHA-256" || true
+      - name: Publicar el APK en Releases de este repositorio
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk Calendarios.apk
-          gh release create "v5.9-${{ github.run_number }}" Calendarios.apk --title "Calendarios 5.9" --notes "Descarga Calendarios.apk e instálalo en tu teléfono." --latest
+          gh release create "v5.9-${{ github.run_number }}" Calendarios.apk --title "Calendarios 5.9" --notes "Descarga Calendarios.apk e instálalo en tu teléfono. Firmado con la firma oficial de Chamos." --latest
+      - name: Publicar en la descarga pública de Chamos (para la página oficial)
+        if: ${{ env.CHAMOS_RELEASE_TOKEN != '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: siervobenshalyahu-ship-it/Chamos
+          token: ${{ secrets.CHAMOS_RELEASE_TOKEN }}
+          tag_name: calendarios-ultimo
+          name: Calendarios (última versión)
+          body: Calendarios, firmado con la firma oficial de Chamos. build ${{ github.run_number }}
+          prerelease: true
+          files: Calendarios.apk

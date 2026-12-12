@@ -9,6 +9,18 @@ android {
         versionCode 19
         versionName '5.9'
     }
+    // Firma oficial de Chamos (la misma de todas las apps). La llave llega por secretos de GitHub.
+    signingConfigs {
+        chamos {
+            storeFile file('../chamos.keystore')
+            storePassword System.getenv('CHAMOS_STORE_PASSWORD')
+            keyAlias System.getenv('CHAMOS_KEY_ALIAS')
+            keyPassword System.getenv('CHAMOS_KEY_PASSWORD')
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.chamos }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
